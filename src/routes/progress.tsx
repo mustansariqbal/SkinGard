@@ -1,0 +1,181 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { Bell, Cloud, LogOut, ScanFace, Smartphone, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { SiteFooter, SiteHeader } from "@/components/skin/site-chrome";
+import { SignalBar } from "@/components/skin/ui";
+import { SIGNALS } from "@/lib/skin/signals";
+import { useDeleteScan, useHistory } from "@/lib/skin/history";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/progress")({
+  head: () => ({
+    meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { title: "My scans & progress — SkinGrad" },
+      { name: "description", content: "Compare your SkinGrad scans over time, track skin signals and manage your data." },
+      { property: "og:title", content: "My scans & progress — SkinGrad" },
+      { property: "og:description", content: "Track visible changes by skin signal over time." },
+    ],
+  }),
+  component: ProgressPage,
+});
+
+function ProgressPage() {
+  const { scans, loading, signedIn } = useHistory();
+  const { user, isAdmin } = useAuth();
+  const del = useDeleteScan();
+  const [toDelete, setToDelete] = useState<string | null>(null);
+  const [a, setA] = useState(1);
+  const [b, setB] = useState(0);
+
+  const latest = scans[b];
+  const prev = scans[a];
+  const chrono = [...scans].reverse();
+
+  return (
+    <div className="min-h-screen">
+      <SiteHeader />
+      <main className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <div className="label-mono text-primary">Progress</div>
+            <h1 className="mt-2 font-serif text-5xl">My scans</h1>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {isAdmin && <Button asChild variant="outline"><Link to="/admin">Admin dashboard</Link></Button>}
+            {user ? (
+              <Button variant="ghost" onClick={() => supabase.auth.signOut()}><LogOut /> Sign out</Button>
+            ) : (
+              <Button asChild variant="outline"><Link to="/auth">Sign in to sync</Link></Button>
+            )}
+            <Button asChild variant="scan"><Link to="/scan"><ScanFace /> New scan</Link></Button>
+          </div>
+        </div>
+
+        <div className="mt-6 flex items-start gap-3 rounded-md border border-border p-4 text-sm text-muted-foreground">
+          {signedIn ? <Cloud className="mt-0.5 size-4 shrink-0 text-primary" /> : <Smartphone className="mt-0.5 size-4 shrink-0 text-accent" />}
+          {signedIn ? `Signed in as ${user?.email}. New scans are saved to your account.` : "You're not signed in — scans are saved on this device only. Sign in to keep your history across devices."}
+        </div>
+
+        {loading ? (
+          <p className="py-24 text-center text-muted-foreground">Loading…</p>
+        ) : scans.length === 0 ? (
+          <div className="py-24 text-center">
+            <h2 className="font-serif text-3xl">No scans yet</h2>
+            <p className="mt-2 text-muted-foreground">Your first scan sets the baseline for tracking progress.</p>
+            <Button asChild variant="scan" className="mt-6"><Link to="/scan">Start your first scan</Link></Button>
+          </div>
+        ) : (
+          <>
+            {chrono.length > 1 && (
+              <section className="mt-10 rounded-lg border border-border bg-card p-6">
+                <div className="label-mono mb-4 text-muted-foreground">SkinGrad Score over time</div>
+                <ScoreChart values={chrono.map((s) => s.result.overall)} />
+              </section>
+            )}
+
+            {scans.length > 1 && latest && prev && (
+              <section className="mt-10">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 className="font-serif text-3xl">Compare</h2>
+                  <ScanSelect scans={scans} value={a} onChange={setA} label="From" />
+                  <ScanSelect scans={scans} value={b} onChange={setB} label="To" />
+                </div>
+                 <div className="mt-6 grid grid-cols-2 gap-4">{[prev, latest].map((scan, i) => <figure key={`${scan.id}-${i}`}><img src={scan.thumbnail} alt={i === 0 ? "Earlier scan" : "Comparison scan"} className="aspect-square w-full max-w-64 rounded-md object-cover" /><figcaption className="mt-2 text-xs text-muted-foreground">{new Date(scan.createdAt).toLocaleDateString()} · {scan.quality?.overall ?? "Unverified"} image quality</figcaption></figure>)}</div>
+                 <label className="mt-5 block text-xs text-muted-foreground">Scan date<input aria-label="Scan date scrubber" type="range" min="0" max={scans.length-1} value={b} onChange={(e)=>setB(Number(e.target.value))} className="mt-2 w-full accent-primary" /></label>
+                 <ul className="mt-6 grid gap-x-10 gap-y-4 sm:grid-cols-2">
+                  {SIGNALS.map((s) => {
+                    const current = latest.result.signals[s.key];
+                     const previous = prev.result.signals[s.key];
+                     const d = current !== undefined && previous !== undefined ? current - previous : null;
+                    return (
+                      <li key={s.key} className="grid grid-cols-[1fr_auto] items-center gap-2">
+                        <div>
+                          <div className="mb-1 text-sm">{s.label}</div>
+                           {current === undefined ? <p className="text-xs text-muted-foreground">Not captured</p> : <SignalBar value={current} />}
+                        </div>
+                        <span className={cn("w-14 text-right font-mono text-sm", d !== null && d > 0 ? "text-signal" : d !== null && d < 0 ? "text-accent" : "text-muted-foreground")}>{d !== null && d > 0 ? "+" : ""}{d ?? "—"}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="mt-4 text-xs text-muted-foreground">Differences in lighting, camera quality, angle and skincare may affect results. Small visual changes are not clinically significant. Spectral layers are illustrative; historical signals not captured are shown as —.</p>
+              </section>
+            )}
+
+            <section className="mt-10 flex items-start gap-3 rounded-md border border-primary/30 bg-primary/5 p-4 text-sm">
+              <Bell className="mt-0.5 size-4 shrink-0 text-primary" />
+              <div>
+                <div className="font-medium">Rescan reminder</div>
+                <p className="text-muted-foreground">For comparable results, rescan every 2–4 weeks at a similar time of day, in the same spot and light, with clean skin.</p>
+                <Button variant="link" className="h-auto p-0" onClick={() => toast.success("We'll remind you in 2 weeks", { description: "Reminders appear here when you return." })}>Remind me in 2 weeks</Button>
+              </div>
+            </section>
+
+            <section className="mt-10">
+              <h2 className="font-serif text-3xl">History</h2>
+              <ul className="mt-4 divide-y divide-border border-y border-border">
+                {scans.map((s) => (
+                  <li key={s.id} className="flex items-center gap-4 py-4">
+                    {s.thumbnail ? <img src={s.thumbnail} alt="" className="size-14 rounded-md object-cover" /> : <div className="size-14 rounded-md bg-secondary" />}
+                    <Link to="/results/$id" params={{ id: s.id }} className="flex-1 hover:text-primary">
+                      <div className="font-medium">{new Date(s.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</div>
+                      <div className="text-xs text-muted-foreground">Confidence: {s.result.confidence}</div>
+                    </Link>
+                    <span className="font-serif text-3xl">{s.result.overall}</span>
+                    <Button variant="ghost" size="icon" aria-label="Delete scan" onClick={() => setToDelete(s.id)}><Trash2 /></Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </>
+        )}
+      </main>
+
+      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this scan?</AlertDialogTitle>
+            <AlertDialogDescription>The photo thumbnail and results will be permanently removed. This can't be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={async () => { if (toDelete) { await del(toDelete); setA(1); setB(0); toast.success("Scan deleted"); } setToDelete(null); }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <SiteFooter />
+    </div>
+  );
+}
+
+function ScanSelect({ scans, value, onChange, label }: { scans: { id: string; createdAt: string; result: { overall: number } }[]; value: number; onChange: (n: number) => void; label: string }) {
+  return (
+    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+      {label}
+      <select value={value} onChange={(e) => onChange(+e.target.value)} className="h-8 rounded-md border border-input bg-transparent px-2 text-foreground">
+        {scans.map((s, i) => <option key={s.id} value={i} className="bg-popover">{new Date(s.createdAt).toLocaleDateString()} · {s.result.overall}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function ScoreChart({ values }: { values: number[] }) {
+  const w = 600, h = 140;
+  const pts = values.map((v, i) => [values.length === 1 ? w / 2 : (i / (values.length - 1)) * w, h - (v / 100) * h] as const);
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-40 w-full" role="img" aria-label="Score trend">
+      {[25, 50, 75].map((g) => <line key={g} x1={0} x2={w} y1={h - (g / 100) * h} y2={h - (g / 100) * h} stroke="var(--border)" />)}
+      <path d={pts.map((p, i) => `${i ? "L" : "M"}${p[0]},${p[1]}`).join(" ")} fill="none" stroke="var(--primary)" strokeWidth={2} />
+      {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={4} fill="var(--signal)" />)}
+    </svg>
+  );
+}
