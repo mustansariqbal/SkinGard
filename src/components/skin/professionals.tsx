@@ -54,7 +54,7 @@ export function ProfessionalsSection() {
         </div>
 
         <DashboardPreview />
-        <DemoForm />
+        {import.meta.env["VITE_DEMO_REQUESTS_BY_EMAIL"] === "false" ? <DemoForm /> : <DemoContact />}
       </div>
     </section>
   );
@@ -115,6 +115,22 @@ function DashboardPreview() {
         </div>
       </div>
     </div>
+  );
+}
+
+function DemoContact() {
+  return (
+    <section id="demo" className="mt-16 border-t border-border pt-16">
+      <h3 className="font-serif text-4xl">Request a demo</h3>
+      <p className="mt-3 max-w-lg text-muted-foreground">
+        Email us with your business name and a short note about how you’d use SkinGrad.
+      </p>
+      <Button asChild variant="scan" size="lg" className="mt-6">
+        <a href="mailto:hello@skingard.com?subject=SkinGrad%20professional%20demo">
+          <Send /> Email us to request a demo
+        </a>
+      </Button>
+    </section>
   );
 }
 

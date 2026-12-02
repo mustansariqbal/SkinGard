@@ -115,7 +115,7 @@ const CATEGORIES: FaqCategory[] = [
       },
       {
         q: "How do I request a demo?",
-        a: "Use the demo request form on the professionals page. Share your business name, work email and anything useful about how you would use it, and the operator will follow up.",
+        a: "Visit the professionals page to request a demo. Include your business name, work email and a short note about how you would use SkinGrad.",
       },
       {
         q: "Can SkinGrad help with a medical concern?",
