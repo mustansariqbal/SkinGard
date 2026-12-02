@@ -1,4 +1,4 @@
-const SITE_URL = "https://custom-glow-genius.lovable.app";
+const SITE_URL = "https://www.skingrad.com";
 
 export function pageHead(path: string, title: string, description: string) {
   return {
