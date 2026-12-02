@@ -27,7 +27,7 @@ export const Route = createFileRoute("/results/$id")({
 
 function ResultsPage() {
   const { id } = Route.useParams();
-  const { scan, loading } = useScan(id);
+  const { scan, loading, error } = useScan(id);
   const [open, setOpen] = useState<string | null>(null);
   const [routine, setRoutine] = useState<"am" | "pm">("am");
 
@@ -36,8 +36,8 @@ function ResultsPage() {
     return (
       <Shell>
         <div className="py-32 text-center">
-          <h1 className="font-serif text-4xl">Scan not found</h1>
-          <p className="mt-2 text-muted-foreground">It may have been deleted, or saved on another device.</p>
+          <h1 className="font-serif text-4xl">{error ? "Scan history unavailable" : "Scan not found"}</h1>
+          <p className="mt-2 text-muted-foreground">{error ? "Refresh this page to try loading your saved scan again." : "It may have been deleted, or saved on another device."}</p>
           <Button asChild variant="scan" className="mt-6"><Link to="/scan">Start a new scan</Link></Button>
         </div>
       </Shell>

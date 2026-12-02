@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/skin/ui";
 import { supabase } from "@/integrations/supabase/client";
+import { isCloudConfigured } from "@/integrations/supabase/availability";
 import { lovable } from "@/integrations/lovable/index";
 
 export const Route = createFileRoute("/auth")({
@@ -37,6 +38,7 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [configured] = useState(isCloudConfigured);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,7 +72,13 @@ function AuthPage() {
     <div className="grid min-h-screen place-items-center px-5 py-12">
       <div className="w-full max-w-sm">
         <Link to="/" aria-label="SkinGrad home"><Logo /></Link>
-        {sent ? (
+        {!configured ? (
+          <div className="mt-10 space-y-4">
+            <h1 className="font-serif text-4xl">Sign-in unavailable</h1>
+            <p className="text-muted-foreground">You can still try a demo scan and view results saved on this device.</p>
+            <Button asChild><Link to="/progress">View my scans</Link></Button>
+          </div>
+        ) : sent ? (
           <div className="mt-10 space-y-4" role="status">
             <MailCheck className="size-8 text-primary" />
             <h1 className="font-serif text-4xl">Check your email</h1>

@@ -38,13 +38,15 @@ export const scanStore = {
     return scanStore.list().find((s) => s.id === id) ?? null;
   },
   add(scan: StoredScan) {
-    scansCache = [scan, ...scanStore.list()].slice(0, 30);
-    localStorage.setItem(KEY, JSON.stringify(scansCache));
+    const next = [scan, ...scanStore.list().filter((entry) => entry.id !== scan.id)].slice(0, 30);
+    localStorage.setItem(KEY, JSON.stringify(next));
+    scansCache = next;
     emit();
   },
   remove(id: string) {
-    scansCache = scanStore.list().filter((s) => s.id !== id);
-    localStorage.setItem(KEY, JSON.stringify(scansCache));
+    const next = scanStore.list().filter((scan) => scan.id !== id);
+    localStorage.setItem(KEY, JSON.stringify(next));
+    scansCache = next;
     emit();
   },
   saved(): string[] {

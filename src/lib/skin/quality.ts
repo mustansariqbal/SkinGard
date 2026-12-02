@@ -29,12 +29,14 @@ function loadImage(src: string) {
  */
 export async function assessQuality(dataUrl: string): Promise<QualityReport> {
   const img = await loadImage(dataUrl);
-  const w = 160;
-  const h = Math.round((img.height / img.width) * w);
+  const scale = 160 / Math.max(img.width, img.height);
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  const ctx = c.getContext("2d")!;
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new Error("Image quality checks require a canvas.");
   ctx.drawImage(img, 0, 0, w, h);
   const { data } = ctx.getImageData(0, 0, w, h);
   const lum = new Float32Array(w * h);
@@ -55,7 +57,7 @@ export async function assessQuality(dataUrl: string): Promise<QualityReport> {
       n++;
     }
   }
-  const sharp = Math.sqrt(lap / n);
+  const sharp = n > 0 ? Math.sqrt(lap / n) : 0;
 
   const lighting =
     brightness < 45
@@ -89,7 +91,7 @@ export async function assessQuality(dataUrl: string): Promise<QualityReport> {
         ? { status: "fail" as const, note: "No face detected.", faces }
         : faces > 1
           ? { status: "fail" as const, note: "More than one face detected.", faces }
-          : { status: "pass" as const, note: "One face, well centred.", faces };
+          : { status: "pass" as const, note: "One face detected.", faces };
 
   const blocking =
     faces === 0 ? "no-face" : faces !== null && faces > 1 ? "multiple-faces" : lighting.status === "fail" ? "too-dark" : null;

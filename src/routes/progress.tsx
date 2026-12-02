@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, Cloud, LogOut, ScanFace, Smartphone, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { SiteFooter, SiteHeader } from "@/components/skin/site-chrome";
 import { SignalBar } from "@/components/skin/ui";
@@ -13,6 +13,8 @@ import { useDeleteScan, useHistory } from "@/lib/skin/history";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+
+const REMINDER_KEY = "skingrad.rescan-reminder.v1";
 
 export const Route = createFileRoute("/progress")({
   head: () => ({
@@ -29,16 +31,59 @@ export const Route = createFileRoute("/progress")({
 });
 
 function ProgressPage() {
-  const { scans, loading, signedIn } = useHistory();
+  const { scans, loading, error, signedIn } = useHistory();
   const { user, isAdmin } = useAuth();
   const del = useDeleteScan();
   const [toDelete, setToDelete] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [reminder, setReminder] = useState<number | null>(null);
   const [a, setA] = useState(1);
   const [b, setB] = useState(0);
 
   const latest = scans[b];
   const prev = scans[a];
   const chrono = [...scans].reverse();
+
+  useEffect(() => {
+    try {
+      const due = Number(localStorage.getItem(REMINDER_KEY));
+      if (Number.isFinite(due) && due > 0) setReminder(due);
+    } catch {
+      // Browsing scan history works without a reminder.
+    }
+  }, []);
+
+  function toggleReminder() {
+    try {
+      if (reminder) {
+        localStorage.removeItem(REMINDER_KEY);
+        setReminder(null);
+        return;
+      }
+      const due = new Date();
+      due.setDate(due.getDate() + 14);
+      localStorage.setItem(REMINDER_KEY, String(due.getTime()));
+      setReminder(due.getTime());
+    } catch {
+      toast.error("Could not update the reminder on this device.");
+    }
+  }
+
+  async function confirmDelete() {
+    if (!toDelete || deleting) return;
+    setDeleting(true);
+    try {
+      await del(toDelete);
+      setA(1);
+      setB(0);
+      setToDelete(null);
+      toast.success("Scan deleted");
+    } catch {
+      toast.error("Could not confirm the scan was deleted. Please try again.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
     <div className="min-h-screen">
@@ -65,9 +110,10 @@ function ProgressPage() {
           {signedIn ? `Signed in as ${user?.email}. New scans are saved to your account.` : "You're not signed in — scans are saved on this device only. Sign in to keep your history across devices."}
         </div>
 
+        {error && <p role="alert" className="mt-4 text-sm text-destructive">Could not load scans from your account. Refresh to try again.</p>}
         {loading ? (
           <p className="py-24 text-center text-muted-foreground">Loading…</p>
-        ) : scans.length === 0 ? (
+        ) : error && scans.length === 0 ? null : scans.length === 0 ? (
           <div className="py-24 text-center">
             <h2 className="font-serif text-3xl">No scans yet</h2>
             <p className="mt-2 text-muted-foreground">Your first scan sets the baseline for tracking progress.</p>
@@ -116,7 +162,10 @@ function ProgressPage() {
               <div>
                 <div className="font-medium">Rescan reminder</div>
                 <p className="text-muted-foreground">For comparable results, rescan every 2–4 weeks at a similar time of day, in the same spot and light, with clean skin.</p>
-                <Button variant="link" className="h-auto p-0" onClick={() => toast.success("We'll remind you in 2 weeks", { description: "Reminders appear here when you return." })}>Remind me in 2 weeks</Button>
+                <div aria-live="polite">
+                  {reminder && <p className="text-sm text-muted-foreground">{reminder <= Date.now() ? "Your next scan is due." : `Next scan due ${new Date(reminder).toLocaleDateString(undefined, { dateStyle: "medium" })}. This reminder appears here on this device.`}</p>}
+                  <Button variant="link" className="h-auto p-0" onClick={toggleReminder}>{reminder ? "Clear reminder" : "Set a 2-week reminder on this device"}</Button>
+                </div>
               </div>
             </section>
 
@@ -140,15 +189,15 @@ function ProgressPage() {
         )}
       </main>
 
-      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
+      <AlertDialog open={!!toDelete} onOpenChange={(o) => { if (!o && !deleting) setToDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this scan?</AlertDialogTitle>
             <AlertDialogDescription>The photo thumbnail and results will be permanently removed. This can't be undone.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={async () => { if (toDelete) { await del(toDelete); setA(1); setB(0); toast.success("Scan deleted"); } setToDelete(null); }}>Delete</AlertDialogAction>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <Button variant="destructive" disabled={deleting} onClick={confirmDelete}>{deleting ? "Deleting…" : "Delete"}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, Camera, CameraOff, Check, CircleHelp, Glasses, ImageUp, Loader2, RefreshCw, ScanFace, Smile, Sun, Users, X,
@@ -32,6 +33,7 @@ const STAGES = ["Confirming image quality", "Preparing illustrative spectral vie
 
 function ScanPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>("consent");
   const [consent, setConsent] = useState(false);
   const [image, setImage] = useState<string | null>(null);
@@ -68,8 +70,8 @@ function ScanPage() {
         const max = 1280;
         const scale = Math.min(1, max / Math.max(img.width, img.height));
         const c = document.createElement("canvas");
-        c.width = img.width * scale;
-        c.height = img.height * scale;
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
         const ctx = c.getContext("2d");
          if (!ctx) throw new Error("Image unavailable");
          ctx.drawImage(img, 0, 0, c.width, c.height);
@@ -93,7 +95,10 @@ function ScanPage() {
         new Promise((r) => setTimeout(r, 2900)),
       ]);
       const thumbnail = await makeThumbnail(image);
-      const id = await saveScan({ id: crypto.randomUUID(), createdAt: result.analyzedAt, thumbnail, result, quality });
+      const id = await saveScan(
+        { id: crypto.randomUUID(), createdAt: result.analyzedAt, thumbnail, result, quality },
+        queryClient,
+      );
       clearInterval(timer);
       navigate({ to: "/results/$id", params: { id } });
     } catch {
@@ -128,7 +133,7 @@ function ScanPage() {
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
               <span className="text-sm">
                 I consent to SkinGrad processing my photo to provide cosmetic skin insights. I understand I can delete my scan at any time.{" "}
-                <a href="/#privacy" className="text-primary underline underline-offset-4">Privacy information</a>
+                <Link to="/privacy" className="text-primary underline underline-offset-4">Privacy information</Link>
               </span>
             </label>
             <Disclaimer />
