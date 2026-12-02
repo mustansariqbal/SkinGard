@@ -47,6 +47,9 @@ export function SiteHeader() {
               {n.label}
             </a>
           ))}
+          <Link to="/about" onClick={() => setOpen(false)} className="block py-2.5 text-sm text-muted-foreground hover:text-foreground">About us</Link>
+          <Link to="/contact" onClick={() => setOpen(false)} className="block py-2.5 text-sm text-muted-foreground hover:text-foreground">Contact us</Link>
+          <Link to="/faq" onClick={() => setOpen(false)} className="block py-2.5 text-sm text-muted-foreground hover:text-foreground">FAQs</Link>
         </nav>
       )}
     </header>
@@ -66,9 +69,15 @@ export function SiteFooter() {
             <Link to="/scan" className="hover:text-foreground">Start a scan</Link>
             <Link to="/products" className="hover:text-foreground">Product matching</Link>
             <Link to="/progress" className="hover:text-foreground">My scans</Link>
-            <a href="/#privacy" className="hover:text-foreground">Privacy</a>
             <Link to="/professionals" className="hover:text-foreground">For professionals</Link>
           </div>
+          <nav aria-label="Company and legal" className="flex flex-wrap gap-x-8 gap-y-3 border-t border-border pt-5 text-sm text-muted-foreground">
+            <Link to="/about" className="hover:text-foreground">About us</Link>
+            <Link to="/contact" className="hover:text-foreground">Contact us</Link>
+            <Link to="/faq" className="hover:text-foreground">FAQs</Link>
+            <Link to="/privacy" className="hover:text-foreground">Privacy Policy</Link>
+            <Link to="/terms" className="hover:text-foreground">Terms & Conditions</Link>
+          </nav>
           <Disclaimer className="max-w-3xl" />
           <p className="label-mono text-muted-foreground/70">© {new Date().getFullYear()} SkinGrad</p>
         </div>
