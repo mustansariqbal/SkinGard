@@ -3,8 +3,28 @@ import server from "@/server";
 
 const brandedOrigin = "https://www.skingrad.com";
 const lovableOrigin = "https://custom-glow-genius.lovable.app";
+const cmsOrigin = "https://cms.skingrad.com";
 
 describe("SkinGrad hosting redirects", () => {
+  it("sends the old admin URL to the CMS host", async () => {
+    const response = await server.fetch(
+      new Request(`${brandedOrigin}/admin/`),
+      undefined,
+      undefined,
+    );
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe(`${cmsOrigin}/admin`);
+  });
+
+  it("opens the CMS dashboard at the subdomain root and keeps site pages on the main host", async () => {
+    const [home, publicPage] = await Promise.all([
+      server.fetch(new Request(cmsOrigin), undefined, undefined),
+      server.fetch(new Request(`${cmsOrigin}/products?ref=staff`), undefined, undefined),
+    ]);
+    expect(home.headers.get("location")).toBe(`${cmsOrigin}/admin`);
+    expect(publicPage.headers.get("location")).toBe(`${brandedOrigin}/products?ref=staff`);
+  });
+
   it("sends old website links to the branded origin with their path and query", async () => {
     const response = await server.fetch(
       new Request(`${lovableOrigin}/scan?ref=old`),

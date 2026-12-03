@@ -2,17 +2,41 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { CMS_ORIGIN, SITE_ORIGIN } from "./lib/skin/site-origins";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
-const SITE_ORIGIN = "https://www.skingrad.com";
 const AUTH_ORIGIN = "https://custom-glow-genius.lovable.app";
 const OAUTH_INITIATE = "/~oauth/initiate";
 
 function redirectHostedRequest(request: Request): Response | undefined {
   const url = new URL(request.url);
+  const page = url.pathname.replace(/\/+$/, "") || "/";
+
+  if (url.origin === CMS_ORIGIN) {
+    if (page === "/") return Response.redirect(new URL("/admin", CMS_ORIGIN), 302);
+    if (page === "/auth") return Response.redirect(new URL("/cms-login", CMS_ORIGIN), 302);
+    if (
+      page !== "/admin" &&
+      page !== "/cms-login" &&
+      url.pathname !== "/favicon.ico" &&
+      url.pathname !== "/robots.txt" &&
+      !url.pathname.startsWith("/assets/")
+    ) {
+      const destination = new URL(SITE_ORIGIN);
+      destination.pathname = url.pathname;
+      destination.search = url.search;
+      return Response.redirect(destination, 308);
+    }
+  }
+
+  if (url.origin === SITE_ORIGIN && ["/admin", "/cms-login"].includes(page)) {
+    const destination = new URL(page, CMS_ORIGIN);
+    destination.search = url.search;
+    return Response.redirect(destination, 308);
+  }
 
   if (url.origin === AUTH_ORIGIN && !url.pathname.startsWith("/~oauth/")) {
     const destination = new URL(SITE_ORIGIN);

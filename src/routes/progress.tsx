@@ -12,6 +12,7 @@ import { SIGNALS } from "@/lib/skin/signals";
 import { useDeleteScan, useHistory } from "@/lib/skin/history";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
+import { CMS_ORIGIN } from "@/lib/skin/site-origins";
 import { cn } from "@/lib/utils";
 
 const REMINDER_KEY = "skingrad.rescan-reminder.v1";
@@ -95,7 +96,7 @@ function ProgressPage() {
             <h1 className="mt-2 font-serif text-5xl">My scans</h1>
           </div>
           <div className="flex flex-wrap gap-2">
-            {isAdmin && <Button asChild variant="outline"><Link to="/admin">Admin dashboard</Link></Button>}
+            {isAdmin && <Button asChild variant="outline"><a href={CMS_ORIGIN}>Admin dashboard</a></Button>}
             {user ? (
               <Button variant="ghost" onClick={() => supabase.auth.signOut()}><LogOut /> Sign out</Button>
             ) : (

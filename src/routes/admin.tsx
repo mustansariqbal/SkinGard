@@ -3,10 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InciCms } from "@/components/skin/inci-cms";
-import { SiteHeader } from "@/components/skin/site-chrome";
-import { SignalBar } from "@/components/skin/ui";
+import { Logo, SignalBar } from "@/components/skin/ui";
 import { SIGNALS, type SignalKey } from "@/lib/skin/signals";
 import { PRODUCTS, BRAND_MAP } from "@/lib/skin/catalog";
+import { SITE_ORIGIN } from "@/lib/skin/site-origins";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -44,12 +44,12 @@ function AdminPage() {
   if (loading) return <Wrap><p className="py-24 text-center text-muted-foreground">Loading…</p></Wrap>;
   if (!isAdmin)
     return (
-      <Wrap>
+      <Wrap signedIn={!!user}>
         <div className="py-24 text-center">
           <Lock className="mx-auto size-8 text-muted-foreground" />
           <h1 className="mt-4 font-serif text-4xl">Admins only</h1>
           <p className="mt-2 text-muted-foreground">{user ? "Your account doesn't have admin access." : "Sign in with an admin account to view this page."}</p>
-          {!user && <Button asChild variant="scan" className="mt-6"><Link to="/auth">Sign in</Link></Button>}
+          {!user && <Button asChild variant="scan" className="mt-6"><Link to="/cms-login">Sign in</Link></Button>}
         </div>
       </Wrap>
     );
@@ -69,7 +69,7 @@ function AdminPage() {
   }).sort((a, b) => b.total - a.total);
 
   return (
-    <Wrap>
+    <Wrap signedIn>
       <h1 className="font-serif text-5xl">Admin dashboard</h1>
       <p className="mt-2 text-sm text-muted-foreground">Aggregated from anonymised, opted-in scan insights. No photos or personal details are stored here.</p>
       {user && <InciCms userId={user.id} />}
@@ -133,6 +133,19 @@ function AdminPage() {
   );
 }
 
-function Wrap({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen"><SiteHeader /><main className="mx-auto max-w-7xl px-5 py-12 lg:px-8">{children}</main></div>;
+function Wrap({ children, signedIn }: { children: React.ReactNode; signedIn?: boolean }) {
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-border">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 lg:px-8">
+          <Link to="/admin" aria-label="SkinGrad CMS"><Logo /></Link>
+          <nav aria-label="CMS" className="flex items-center gap-4 text-sm">
+            <a href={SITE_ORIGIN} className="text-muted-foreground hover:text-foreground">Visit SkinGrad</a>
+            {signedIn && <Button variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button>}
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl px-5 py-12 lg:px-8">{children}</main>
+    </div>
+  );
 }
