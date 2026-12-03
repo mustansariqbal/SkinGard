@@ -1,3 +1,5 @@
+import { CmsSections, CmsText } from "@/components/cms/published-content";
+import { cmsRoute } from "@/lib/cms/route";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,16 +15,7 @@ import { saveScan } from "@/lib/skin/history";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/scan")({
-  head: () => ({
-    meta: [
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { title: "Start your skin scan — SkinGrad" },
-      { name: "description", content: "Take a guided selfie or upload a photo to get your SkinGrad Score and cosmetic skin insights." },
-      { property: "og:title", content: "Start your skin scan — SkinGrad" },
-      { property: "og:description", content: "Guided camera scan with lighting and positioning prompts." },
-    ],
-  }),
+  ...cmsRoute("/scan", "Start your skin scan — SkinGrad", "Take a guided selfie or upload a photo to get your SkinGrad Score and cosmetic skin insights.", "Start your skin scan — SkinGrad", "Guided camera scan with lighting and positioning prompts."),
   component: ScanPage,
 });
 
@@ -121,7 +114,7 @@ function ScanPage() {
         {step === "consent" && (
           <section className="animate-rise space-y-8">
             <div>
-              <h1 className="font-serif text-5xl">Before we scan</h1>
+              <h1 className="font-serif text-5xl"><CmsText field="before-we-scan">Before we scan</CmsText></h1>
               <p className="mt-3 text-muted-foreground">This prototype generates twelve demonstration scores from one photo. It does not capture real spectral, UV or subsurface measurements.</p>
             </div>
             <ul className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2">
@@ -137,13 +130,14 @@ function ScanPage() {
               </span>
             </label>
             <Disclaimer />
+            <CmsSections />
             <Button variant="scan" size="lg" disabled={!consent} onClick={() => setStep("method")}>Continue</Button>
           </section>
         )}
 
         {step === "method" && (
           <section className="animate-rise space-y-8">
-            <h1 className="font-serif text-5xl">How would you like to scan?</h1>
+            <h1 className="font-serif text-5xl"><CmsText field="how-would-you-like-to-scan">How would you like to scan?</CmsText></h1>
             <div className="grid gap-4 sm:grid-cols-2">
               <button onClick={() => setStep("camera")} className="group rounded-lg border border-border p-6 text-left transition hover:border-primary">
                 <Camera className="size-7 text-primary" />
@@ -170,7 +164,7 @@ function ScanPage() {
               <Corners className="m-3" />
             </div>
             <div className="space-y-6">
-              <h1 className="font-serif text-4xl">Photo quality</h1>
+              <h1 className="font-serif text-4xl"><CmsText field="photo-quality">Photo quality</CmsText></h1>
               {checking || !quality ? (
                 <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Checking your photo…</p>
               ) : (

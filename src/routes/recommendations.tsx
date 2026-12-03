@@ -1,3 +1,5 @@
+import { CmsSections, CmsText } from "@/components/cms/published-content";
+import { cmsRoute } from "@/lib/cms/route";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ScanFace } from "lucide-react";
@@ -9,7 +11,6 @@ import type { SkinPref } from "@/lib/skin/catalog";
 import { useHistory } from "@/lib/skin/history";
 import { inciPriorities, inciSourceUrl, rankInciProducts, SKIN_TYPES } from "@/lib/skin/inci";
 import { inciCatalogueKey, readInciCatalogue } from "@/lib/skin/inci-catalogue";
-import { pageHead } from "@/lib/skin/page-head";
 import { SIGNALS } from "@/lib/skin/signals";
 
 export const Route = createFileRoute("/recommendations")({
@@ -20,12 +21,9 @@ export const Route = createFileRoute("/recommendations")({
       ? { scan }
       : {};
   },
-  head: () =>
-    pageHead(
-      "/recommendations",
+  ...cmsRoute("/recommendations",
       "Ingredient recommendations — SkinGrad",
-      "Match published product ingredient lists to your skin type and SkinGrad scan signals.",
-    ),
+      "Match published product ingredient lists to your skin type and SkinGrad scan signals."),
   component: RecommendationsPage,
 });
 
@@ -49,11 +47,11 @@ function RecommendationsPage() {
     <>
       <SiteHeader />
       <main className="mx-auto min-h-[65vh] max-w-6xl px-5 py-14 lg:px-8">
-        <p className="label-mono text-primary">Ingredient-led skincare</p>
-        <h1 className="mt-3 font-serif text-5xl sm:text-6xl">Product recommendations</h1>
+        <p className="label-mono text-primary"><CmsText field="ingredient-led-skincare">Ingredient-led skincare</CmsText></p>
+        <h1 className="mt-3 font-serif text-5xl sm:text-6xl"><CmsText field="product-recommendations">Product recommendations</CmsText></h1>
         <p className="mt-4 max-w-2xl text-muted-foreground">
-          See which ingredients on each product label align with your skin type and the signals you
-          want to support.
+          <CmsText field="see-which-ingredients-on-each-product">See which ingredients on each product label align with your skin type and the signals you
+          want to support.</CmsText>
         </p>
 
         <section
@@ -127,28 +125,28 @@ function RecommendationsPage() {
 
         <section aria-labelledby="recommendation-results" className="mt-10">
           <h2 id="recommendation-results" className="font-serif text-3xl">
-            Your matches
+            <CmsText field="your-matches">Your matches</CmsText>
           </h2>
           <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-            Matches reflect known cosmetic roles in the published INCI lists. Formulation,
+            <CmsText field="matches-reflect-known-cosmetic-roles-in">Matches reflect known cosmetic roles in the published INCI lists. Formulation,
             concentration and individual tolerance affect results. Check the packaging for your
-            market.
+            market.</CmsText>
           </p>
           {catalogue.isPending && cloudConfigured ? (
             <p role="status" className="mt-7 text-muted-foreground">
-              Loading the ingredient catalogue…
+              <CmsText field="loading-the-ingredient-catalogue">Loading the ingredient catalogue…</CmsText>
             </p>
           ) : !cloudConfigured || catalogue.isError ? (
             <p role="status" className="mt-7 text-muted-foreground">
-              The ingredient catalogue is unavailable right now.
+              <CmsText field="the-ingredient-catalogue-is-unavailable-right">The ingredient catalogue is unavailable right now.</CmsText>
             </p>
           ) : !hasPriorities ? (
             <p className="mt-7 text-muted-foreground">
-              Choose a skin type or use a scan with signals to support.
+              <CmsText field="choose-a-skin-type-or-use">Choose a skin type or use a scan with signals to support.</CmsText>
             </p>
           ) : matches.length === 0 ? (
             <p className="mt-7 text-muted-foreground">
-              The published catalogue has no ingredient matches for these priorities yet.
+              <CmsText field="the-published-catalogue-has-no-ingredient">The published catalogue has no ingredient matches for these priorities yet.</CmsText>
             </p>
           ) : (
             <ul className="mt-6 grid items-start gap-4 lg:grid-cols-2">
@@ -183,7 +181,7 @@ function RecommendationsPage() {
                     </ul>
                     {fragrance && (
                       <p className="mt-4 text-sm text-warn">
-                        The label lists fragrance. Consider your own sensitivities.
+                        <CmsText field="the-label-lists-fragrance-consider-your">The label lists fragrance. Consider your own sensitivities.</CmsText>
                       </p>
                     )}
                     <details className="mt-5 text-sm">
@@ -202,7 +200,7 @@ function RecommendationsPage() {
                       </a>
                     )}
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Label reviewed{" "}
+                      <CmsText field="label-reviewed">Label reviewed</CmsText>{" "}
                       {new Date(`${product.reviewed_on}T00:00:00Z`).toLocaleDateString(undefined, {
                         dateStyle: "medium",
                         timeZone: "UTC",
@@ -220,7 +218,7 @@ function RecommendationsPage() {
             European Commission cosmetic ingredient reference
           </a>
         </section>
-      </main>
+      <CmsSections /></main>
       <SiteFooter />
     </>
   );

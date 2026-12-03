@@ -5,10 +5,15 @@ import {
   createRootRouteWithContext,
   useRouter,
   HeadContent,
+  useMatches,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+
+import { SiteAnalytics } from "@/components/cms/site-analytics";
+import { loadSiteSettings } from "@/lib/cms/data";
+import { EMPTY_SETTINGS, type SiteSettings } from "@/lib/cms/model";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -56,18 +61,25 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  loader: ({ abortController, location }) =>
+    /^\/(admin|cms-login)\/?$/.test(location.pathname)
+      ? EMPTY_SETTINGS
+      : loadSiteSettings(AbortSignal.any([abortController.signal, AbortSignal.timeout(2500)])),
+  head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "SkinGrad — AI skin analysis in seconds" },
-      { name: "description", content: "Scan your skin with AI and get your SkinGrad Score, a cosmetic skin-signal breakdown and ingredient-matched products." },
+      { name: "description", content: loaderData?.defaultDescription || "Scan your skin with AI and get your SkinGrad Score, a cosmetic skin-signal breakdown and ingredient-matched products." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...(loaderData?.searchConsoleVerification
+        ? [{ name: "google-site-verification", content: loaderData.searchConsoleVerification }]
+        : []),
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: loaderData?.faviconUrl || "/favicon.ico" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Manrope:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" },
@@ -80,8 +92,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const palette = useMatches({
+    select: (matches) => (matches[0]?.loaderData as SiteSettings | undefined)?.brandPalette,
+  });
   return (
-    <html lang="en">
+    <html lang="en" data-brand-palette={palette}>
       <head>
         <HeadContent />
       </head>
@@ -110,6 +125,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
+      <SiteAnalytics />
       <Toaster theme="light" position="top-center" />
     </QueryClientProvider>
   );

@@ -1,3 +1,5 @@
+import { CmsSections, CmsText } from "@/components/cms/published-content";
+import { cmsRoute } from "@/lib/cms/route";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Bell, Cloud, LogOut, ScanFace, Smartphone, Trash2 } from "lucide-react";
@@ -18,16 +20,7 @@ import { cn } from "@/lib/utils";
 const REMINDER_KEY = "skingrad.rescan-reminder.v1";
 
 export const Route = createFileRoute("/progress")({
-  head: () => ({
-    meta: [
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { title: "My scans & progress — SkinGrad" },
-      { name: "description", content: "Compare your SkinGrad scans over time, track skin signals and manage your data." },
-      { property: "og:title", content: "My scans & progress — SkinGrad" },
-      { property: "og:description", content: "Track visible changes by skin signal over time." },
-    ],
-  }),
+  ...cmsRoute("/progress", "My scans & progress — SkinGrad", "Compare your SkinGrad scans over time, track skin signals and manage your data.", "My scans & progress — SkinGrad", "Track visible changes by skin signal over time."),
   component: ProgressPage,
 });
 
@@ -93,7 +86,7 @@ function ProgressPage() {
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <div className="label-mono text-primary">Progress</div>
-            <h1 className="mt-2 font-serif text-5xl">My scans</h1>
+            <h1 className="mt-2 font-serif text-5xl"><CmsText field="my-scans">My scans</CmsText></h1>
           </div>
           <div className="flex flex-wrap gap-2">
             {isAdmin && <Button asChild variant="outline"><a href={CMS_ORIGIN}>Admin dashboard</a></Button>}
@@ -111,13 +104,13 @@ function ProgressPage() {
           {signedIn ? `Signed in as ${user?.email}. New scans are saved to your account.` : "You're not signed in — scans are saved on this device only. Sign in to keep your history across devices."}
         </div>
 
-        {error && <p role="alert" className="mt-4 text-sm text-destructive">Could not load scans from your account. Refresh to try again.</p>}
+        {error && <p role="alert" className="mt-4 text-sm text-destructive"><CmsText field="could-not-load-scans-from-your">Could not load scans from your account. Refresh to try again.</CmsText></p>}
         {loading ? (
-          <p className="py-24 text-center text-muted-foreground">Loading…</p>
+          <p className="py-24 text-center text-muted-foreground"><CmsText field="loading">Loading…</CmsText></p>
         ) : error && scans.length === 0 ? null : scans.length === 0 ? (
           <div className="py-24 text-center">
-            <h2 className="font-serif text-3xl">No scans yet</h2>
-            <p className="mt-2 text-muted-foreground">Your first scan sets the baseline for tracking progress.</p>
+            <h2 className="font-serif text-3xl"><CmsText field="no-scans-yet">No scans yet</CmsText></h2>
+            <p className="mt-2 text-muted-foreground"><CmsText field="your-first-scan-sets-the-baseline">Your first scan sets the baseline for tracking progress.</CmsText></p>
             <Button asChild variant="scan" className="mt-6"><Link to="/scan">Start your first scan</Link></Button>
           </div>
         ) : (
@@ -132,7 +125,7 @@ function ProgressPage() {
             {scans.length > 1 && latest && prev && (
               <section className="mt-10">
                 <div className="flex flex-wrap items-center gap-3">
-                  <h2 className="font-serif text-3xl">Compare</h2>
+                  <h2 className="font-serif text-3xl"><CmsText field="compare">Compare</CmsText></h2>
                   <ScanSelect scans={scans} value={a} onChange={setA} label="From" />
                   <ScanSelect scans={scans} value={b} onChange={setB} label="To" />
                 </div>
@@ -147,14 +140,14 @@ function ProgressPage() {
                       <li key={s.key} className="grid grid-cols-[1fr_auto] items-center gap-2">
                         <div>
                           <div className="mb-1 text-sm">{s.label}</div>
-                           {current === undefined ? <p className="text-xs text-muted-foreground">Not captured</p> : <SignalBar value={current} />}
+                           {current === undefined ? <p className="text-xs text-muted-foreground"><CmsText field="not-captured">Not captured</CmsText></p> : <SignalBar value={current} />}
                         </div>
                         <span className={cn("w-14 text-right font-mono text-sm", d !== null && d > 0 ? "text-signal" : d !== null && d < 0 ? "text-accent" : "text-muted-foreground")}>{d !== null && d > 0 ? "+" : ""}{d ?? "—"}</span>
                       </li>
                     );
                   })}
                 </ul>
-                <p className="mt-4 text-xs text-muted-foreground">Differences in lighting, camera quality, angle and skincare may affect results. Small visual changes are not clinically significant. Spectral layers are illustrative; historical signals not captured are shown as —.</p>
+                <p className="mt-4 text-xs text-muted-foreground"><CmsText field="differences-in-lighting-camera-quality-angle">Differences in lighting, camera quality, angle and skincare may affect results. Small visual changes are not clinically significant. Spectral layers are illustrative; historical signals not captured are shown as —.</CmsText></p>
               </section>
             )}
 
@@ -162,7 +155,7 @@ function ProgressPage() {
               <Bell className="mt-0.5 size-4 shrink-0 text-primary" />
               <div>
                 <div className="font-medium">Rescan reminder</div>
-                <p className="text-muted-foreground">For comparable results, rescan every 2–4 weeks at a similar time of day, in the same spot and light, with clean skin.</p>
+                <p className="text-muted-foreground"><CmsText field="for-comparable-results-rescan-every-2">For comparable results, rescan every 2–4 weeks at a similar time of day, in the same spot and light, with clean skin.</CmsText></p>
                 <div aria-live="polite">
                   {reminder && <p className="text-sm text-muted-foreground">{reminder <= Date.now() ? "Your next scan is due." : `Next scan due ${new Date(reminder).toLocaleDateString(undefined, { dateStyle: "medium" })}. This reminder appears here on this device.`}</p>}
                   <Button variant="link" className="h-auto p-0" onClick={toggleReminder}>{reminder ? "Clear reminder" : "Set a 2-week reminder on this device"}</Button>
@@ -171,7 +164,7 @@ function ProgressPage() {
             </section>
 
             <section className="mt-10">
-              <h2 className="font-serif text-3xl">History</h2>
+              <h2 className="font-serif text-3xl"><CmsText field="history">History</CmsText></h2>
               <ul className="mt-4 divide-y divide-border border-y border-border">
                 {scans.map((s) => (
                   <li key={s.id} className="flex items-center gap-4 py-4">
@@ -188,7 +181,7 @@ function ProgressPage() {
             </section>
           </>
         )}
-      </main>
+      <CmsSections /></main>
 
       <AlertDialog open={!!toDelete} onOpenChange={(o) => { if (!o && !deleting) setToDelete(null); }}>
         <AlertDialogContent>

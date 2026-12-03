@@ -1,3 +1,5 @@
+import { CmsSections, CmsText } from "@/components/cms/published-content";
+import { cmsRoute } from "@/lib/cms/route";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Bookmark, BookmarkCheck, ExternalLink, GitCompare, Moon, ScanFace, SlidersHorizontal, Sun, X } from "lucide-react";
@@ -12,16 +14,7 @@ import { scanStore, useSaved } from "@/lib/skin/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/products")({
-  head: () => ({
-    meta: [
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { title: "Product matching — SkinGrad" },
-      { name: "description", content: "A cross-brand skincare catalogue ranked by the ingredients that support your SkinGrad results." },
-      { property: "og:title", content: "Product matching — SkinGrad" },
-      { property: "og:description", content: "Cross-brand skincare matched by ingredient to your skin results." },
-    ],
-  }),
+  ...cmsRoute("/products", "Product matching — SkinGrad", "A cross-brand skincare catalogue ranked by the ingredients that support your SkinGrad results.", "Product matching — SkinGrad", "Cross-brand skincare matched by ingredient to your skin results."),
   component: ProductsPage,
 });
 
@@ -65,7 +58,7 @@ function ProductsPage() {
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <div className="label-mono text-primary">Product matching</div>
-            <h1 className="mt-2 font-serif text-5xl">Cross-brand, ingredient-first.</h1>
+            <h1 className="mt-2 font-serif text-5xl"><CmsText field="cross-brand-ingredient-first">Cross-brand, ingredient-first.</CmsText></h1>
             <p className="mt-3 max-w-xl text-muted-foreground">
               {latest ? `Ranked for your latest scan (score ${latest.result.overall}). Match % reflects how well each product's key ingredients support your areas to support.` : "Scan your skin to rank these products for your results. Until then, browse the full catalogue."}
             </p>
@@ -120,9 +113,9 @@ function ProductsPage() {
           </div>
         )}
         <p className="mt-12 max-w-3xl text-xs text-muted-foreground">
-          Recommendations are ranked by ingredient fit only. Products marked “Sponsored” are paid placements and are always labelled. Prices are indicative.
+          <CmsText field="recommendations-are-ranked-by-ingredient-fit">Recommendations are ranked by ingredient fit only. Products marked “Sponsored” are paid placements and are always labelled. Prices are indicative.</CmsText>
         </p>
-      </main>
+      <CmsSections /></main>
 
       {compare.length > 0 && <CompareBar ids={compare} onRemove={(id) => setCompare((c) => c.filter((x) => x !== id))} />}
       <SiteFooter />
@@ -142,7 +135,7 @@ function ProductCard({ p, match, reasons, saved, comparing, onCompare }: { p: Pr
       <h3 className="font-medium leading-snug">{p.name}</h3>
       <div className="text-xs text-muted-foreground">{p.ingredients.map((i) => INGREDIENT_MAP[i].name).join(" · ")}</div>
       {reasons.length > 0 && match !== null && (
-        <p className="text-xs text-primary">Why it matches: supports {reasons.slice(0, 3).map((r) => SIGNALS.find((x) => x.key === r)!.short.toLowerCase()).join(", ")}</p>
+        <p className="text-xs text-primary"><CmsText field="why-it-matches-supports">Why it matches: supports</CmsText> {reasons.slice(0, 3).map((r) => SIGNALS.find((x) => x.key === r)!.short.toLowerCase()).join(", ")}</p>
       )}
       <div className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
         {p.prefs.slice(0, 3).map((x) => <span key={x} className="rounded-sm border border-border px-1.5 py-0.5">{x}</span>)}

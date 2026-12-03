@@ -113,6 +113,11 @@ export default {
     try {
       const redirect = redirectHostedRequest(request);
       if (redirect) return redirect;
+      const { origin, pathname } = new URL(request.url);
+      if (origin === SITE_ORIGIN && pathname === "/sitemap.xml" && request.method === "GET") {
+        const { renderSitemap } = await import("./lib/cms/sitemap");
+        return renderSitemap();
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

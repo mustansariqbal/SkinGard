@@ -1,8 +1,11 @@
+import { useCmsPage, useSiteSettings } from "@/components/cms/published-content";
+import { SUPPORT_EMAIL } from "@/lib/cms/model";
+import { CmsText } from "@/components/cms/published-content";
+import { cmsRoute, settingsFromMatches } from "@/lib/cms/route";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { InfoPage } from "@/components/skin/info-page";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { pageHead } from "@/lib/skin/page-head";
 
 type Faq = { q: string; a: string };
 type FaqCategory = { id: string; title: string; blurb: string; items: Faq[] };
@@ -129,42 +132,65 @@ const CATEGORIES: FaqCategory[] = [
   },
 ];
 
-const FAQ_JSONLD = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: CATEGORIES.flatMap((category) =>
-    category.items.map((item) => ({
-      "@type": "Question",
-      name: item.q,
-      acceptedAnswer: { "@type": "Answer", text: item.a },
-    })),
-  ),
+function editedCategories(copy: Record<string, string>, email: string) {
+  return CATEGORIES.map((category) => ({
+    ...category,
+    title: copy[`${category.id}-title`] || category.title,
+    blurb: copy[`${category.id}-blurb`] || category.blurb,
+    items: category.items.map((item, index) => {
+      const key = `${category.id}-${index + 1}`;
+      return {
+        q: copy[`${key}-q`] || item.q,
+        a: (copy[`${key}-a`] || item.a).replaceAll(SUPPORT_EMAIL, () => email),
+      };
+    }),
+  }));
+}
+
+const faqCms = cmsRoute("/faq",
+      "FAQs — SkinGrad",
+      "Answers about SkinGrad scans, the twelve appearance signals, product matching, where your photos are stored and the white-label option for spas and salons.");
+const faqCmsRoute = {
+  ...faqCms,
+  head: (context: Parameters<typeof faqCms.head>[0]) => {
+    const email = settingsFromMatches(context.matches).supportEmail || SUPPORT_EMAIL;
+    const categories = editedCategories(context.loaderData?.copy ?? {}, email);
+    const faq = {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: categories.flatMap(({ items }) =>
+        items.map(({ q, a }) => ({
+          "@type": "Question",
+          name: q,
+          acceptedAnswer: { "@type": "Answer", text: a },
+        })),
+      ),
+    };
+    return {
+      ...faqCms.head(context),
+      scripts: [{ type: "application/ld+json", children: JSON.stringify(faq).replaceAll("<", "\\u003c") }],
+    };
+  },
 };
 
 export const Route = createFileRoute("/faq")({
-  head: () => ({
-    ...pageHead(
-      "/faq",
-      "FAQs — SkinGrad",
-      "Answers about SkinGrad scans, the twelve appearance signals, product matching, where your photos are stored and the white-label option for spas and salons.",
-    ),
-    scripts: [{ type: "application/ld+json", children: JSON.stringify(FAQ_JSONLD) }],
-  }),
+  ...faqCmsRoute,
   component: FaqPage,
 });
 
 function FaqPage() {
+  const categories = editedCategories(useCmsPage().copy, useSiteSettings().supportEmail || SUPPORT_EMAIL);
   return (
     <InfoPage
-      eyebrow="SkinGrad / FAQs"
-      title="Frequently asked questions"
-      intro="Everything about how a scan works, what the scores mean, how products are matched and what happens to your photos. If something is missing, the contact page is one click away."
+      eyebrow={<CmsText field="eyebrow">{"SkinGrad / FAQs"}</CmsText>}
+      title={<CmsText field="title">{"Frequently asked questions"}</CmsText>}
+      intro={<CmsText field="intro">{"Everything about how a scan works, what the scores mean, how products are matched and what happens to your photos. If something is missing, the contact page is one click away."}</CmsText>}
     >
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-20 lg:px-8">
         <aside>
           <nav aria-label="On this page" className="space-y-3 lg:sticky lg:top-28">
-            <p className="label-mono mb-5 text-muted-foreground">On this page</p>
-            {CATEGORIES.map((category, i) => (
+            <p className="label-mono mb-5 text-muted-foreground"><CmsText field="on-this-page">On this page</CmsText></p>
+            {categories.map((category, i) => (
               <a key={category.id} href={`#${category.id}`} className="flex gap-3 text-sm leading-relaxed text-muted-foreground hover:text-primary">
                 <span className="font-mono text-xs">{String(i + 1).padStart(2, "0")}</span>
                 {category.title}
@@ -175,14 +201,14 @@ function FaqPage() {
 
         <article className="min-w-0 max-w-3xl">
           <div className="mb-10 border-l-2 border-primary bg-secondary/50 p-5 text-sm leading-relaxed">
-            <p className="font-medium">Prototype notice</p>
+            <p className="font-medium"><CmsText field="prototype-notice">Prototype notice</CmsText></p>
             <p className="mt-2 text-muted-foreground">
-              SkinGrad is an experimental cosmetic guidance experience. Scores shown today are demonstration values, not measured skin findings, and nothing here is medical advice.
+              <CmsText field="skingrad-is-an-experimental-cosmetic-guidance">SkinGrad is an experimental cosmetic guidance experience. Scores shown today are demonstration values, not measured skin findings, and nothing here is medical advice.</CmsText>
             </p>
           </div>
 
           <div className="space-y-12">
-            {CATEGORIES.map((category, i) => (
+            {categories.map((category, i) => (
               <section key={category.id} id={category.id} className="scroll-mt-28 border-b border-border pb-12 last:border-0">
                 <h2 className="font-serif text-2xl font-medium">
                   <span className="mr-3 font-mono text-sm text-primary">{String(i + 1).padStart(2, "0")}</span>
@@ -203,16 +229,16 @@ function FaqPage() {
 
           <div className="mt-12 flex flex-wrap gap-x-8 gap-y-3 border-t border-border pt-8 text-sm">
             <Link to="/contact" className="inline-flex items-center gap-2 font-medium text-primary">
-              Still have questions? Contact us <ArrowUpRight size={16} />
+              <CmsText field="still-have-questions-contact-us">Still have questions? Contact us</CmsText> <ArrowUpRight size={16} />
             </Link>
             <Link to="/progress" className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary">
-              My scans <ArrowUpRight size={16} />
+              <CmsText field="my-scans">My scans</CmsText> <ArrowUpRight size={16} />
             </Link>
             <Link to="/products" className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary">
-              Ingredients &amp; care <ArrowUpRight size={16} />
+              <CmsText field="ingredients-care">Ingredients &amp; care</CmsText> <ArrowUpRight size={16} />
             </Link>
             <Link to="/professionals" className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary">
-              For professionals <ArrowUpRight size={16} />
+              <CmsText field="for-professionals">For professionals</CmsText> <ArrowUpRight size={16} />
             </Link>
           </div>
         </article>

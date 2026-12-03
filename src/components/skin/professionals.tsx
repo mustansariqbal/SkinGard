@@ -1,3 +1,5 @@
+import { SUPPORT_EMAIL } from "@/lib/cms/model";
+import { CmsText, useCmsPage, useSiteSettings } from "@/components/cms/published-content";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -30,24 +32,25 @@ const CLIENTS = [
 ];
 
 export function ProfessionalsSection() {
+  const { heroImage, copy } = useCmsPage();
   return (
     <section id="professionals" className="scroll-mt-20 border-t border-border">
       <div className="mx-auto max-w-7xl px-5 py-24 lg:px-8">
         <div className="grid gap-12 lg:grid-cols-[1fr_1.1fr]">
           <div>
             <div className="label-mono text-accent">B2B · White label</div>
-            <h1 className="mt-4 text-4xl font-medium leading-tight sm:text-5xl lg:text-6xl">SkinGrad for Professionals</h1>
+            <h1 className="mt-4 text-4xl font-medium leading-tight sm:text-5xl lg:text-6xl"><CmsText field="skingrad-for-professionals">SkinGrad for Professionals</CmsText></h1>
             <p className="mt-5 max-w-lg text-muted-foreground">
-              A white-label skin consultation tool for spas, salons, facialists, skincare retailers and beauty brands. Give every client a beautiful, data-led consultation under your own brand.
+              <CmsText field="a-white-label-skin-consultation-tool">A white-label skin consultation tool for spas, salons, facialists, skincare retailers and beauty brands. Give every client a beautiful, data-led consultation under your own brand.</CmsText>
             </p>
-            <img src={spa} alt="Therapist reviewing SkinGrad results with a client" width={1280} height={864} loading="lazy" className="mt-8 aspect-[3/2] w-full rounded-lg border border-border object-cover" />
+            <img src={heroImage.url || spa} alt={heroImage.url ? heroImage.alt : "Therapist reviewing SkinGrad results with a client"} style={heroImage.url ? { objectPosition: heroImage.position } : undefined} referrerPolicy="no-referrer" width={1280} height={864} loading="lazy" className="mt-8 aspect-[3/2] w-full rounded-lg border border-border object-cover" />
           </div>
           <ul className="grid content-start gap-px self-start overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2">
             {BENEFITS.map(([t, d], i) => (
               <li key={t} className={`bg-background p-5 ${i === BENEFITS.length - 1 ? "sm:col-span-2" : ""}`}>
                 <div className="font-mono text-[11px] text-primary">0{i + 1}</div>
-                <div className="mt-2 font-medium">{t}</div>
-                <p className="mt-1 text-sm text-muted-foreground">{d}</p>
+                <div className="mt-2 font-medium">{copy[`benefit-${i + 1}-title`] || t}</div>
+                <p className="mt-1 text-sm text-muted-foreground">{copy[`benefit-${i + 1}-body`] || d}</p>
               </li>
             ))}
           </ul>
@@ -119,15 +122,16 @@ function DashboardPreview() {
 }
 
 function DemoContact() {
+  const email = useSiteSettings().supportEmail || SUPPORT_EMAIL;
   return (
     <section id="demo" className="mt-16 border-t border-border pt-16">
-      <h3 className="font-serif text-4xl">Request a demo</h3>
+      <h3 className="font-serif text-4xl"><CmsText field="request-a-demo">Request a demo</CmsText></h3>
       <p className="mt-3 max-w-lg text-muted-foreground">
-        Email us with your business name and a short note about how you’d use SkinGrad.
+        <CmsText field="email-us-with-your-business-name">Email us with your business name and a short note about how you’d use SkinGrad.</CmsText>
       </p>
       <Button asChild variant="scan" size="lg" className="mt-6">
-        <a href="mailto:hello@skingard.com?subject=SkinGrad%20professional%20demo">
-          <Send /> Email us to request a demo
+        <a href={`mailto:${email}?subject=SkinGrad%20professional%20demo`}>
+          <Send /> <CmsText field="email-us-to-request-a-demo">Email us to request a demo</CmsText>
         </a>
       </Button>
     </section>
@@ -157,15 +161,15 @@ function DemoForm() {
   return (
     <div id="demo" className="mt-16 grid gap-10 border-t border-border pt-16 lg:grid-cols-[1fr_1.4fr]">
       <div>
-        <h3 className="font-serif text-4xl">Request a demo</h3>
-        <p className="mt-3 max-w-sm text-muted-foreground">Tell us about your business and we'll show you SkinGrad in your brand.</p>
+        <h3 className="font-serif text-4xl"><CmsText field="request-a-demo-2">Request a demo</CmsText></h3>
+        <p className="mt-3 max-w-sm text-muted-foreground"><CmsText field="tell-us-about-your-business-and">Tell us about your business and we'll show you SkinGrad in your brand.</CmsText></p>
       </div>
       {done ? (
         <div role="status" className="flex items-start gap-4 rounded-lg border border-primary/40 bg-primary/5 p-6">
           <CheckCircle2 className="mt-0.5 size-6 text-primary" />
           <div>
             <div className="font-medium">Thanks — your request is in.</div>
-            <p className="mt-1 text-sm text-muted-foreground">Our team will be in touch soon.</p>
+            <p className="mt-1 text-sm text-muted-foreground"><CmsText field="our-team-will-be-in-touch">Our team will be in touch soon.</CmsText></p>
             <Button variant="link" className="mt-2 h-auto p-0" onClick={() => setDone(false)}>Send another request</Button>
           </div>
         </div>

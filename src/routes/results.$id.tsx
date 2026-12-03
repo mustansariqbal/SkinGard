@@ -1,3 +1,5 @@
+import { CmsSections, CmsText } from "@/components/cms/published-content";
+import { cmsRoute } from "@/lib/cms/route";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowRight, ChevronDown, Moon, RefreshCw, ShieldCheck, Sun } from "lucide-react";
@@ -11,17 +13,7 @@ import { SignalMap } from "@/components/skin/signal-map";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/results/$id")({
-  head: () => ({
-    meta: [
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { title: "Your SkinGrad results" },
-      { name: "description", content: "Your SkinGrad Score and cosmetic skin-signal breakdown." },
-      { property: "og:title", content: "Your SkinGrad results" },
-      { property: "og:description", content: "SkinGrad Score, skin signals and ingredient matches." },
-      { name: "robots", content: "noindex" },
-    ],
-  }),
+  ...cmsRoute("/results/$id", "Your SkinGrad results", "Your SkinGrad Score and cosmetic skin-signal breakdown.", "Your SkinGrad results", "SkinGrad Score, skin signals and ingredient matches."),
   component: ResultsPage,
 });
 
@@ -31,7 +23,7 @@ function ResultsPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [routine, setRoutine] = useState<"am" | "pm">("am");
 
-  if (loading) return <Shell><p className="py-32 text-center text-muted-foreground">Loading your results…</p></Shell>;
+  if (loading) return <Shell><p className="py-32 text-center text-muted-foreground"><CmsText field="loading-your-results">Loading your results…</CmsText></p></Shell>;
   if (!scan)
     return (
       <Shell>
@@ -57,9 +49,9 @@ function ResultsPage() {
           <ScoreRing score={result.overall} size={220} />
           <div className="max-w-xl">
             <div className="label-mono text-primary">{bandLabel(result.overall)}</div>
-            <h1 className="mt-2 font-serif text-5xl">Your SkinGrad Score</h1>
+            <h1 className="mt-2 font-serif text-5xl"><CmsText field="your-skingrad-score">Your SkinGrad Score</CmsText></h1>
             <p className="mt-3 text-muted-foreground">
-              A single view of how your skin looks today, combining the captured demonstration cosmetic signals. It's a snapshot, not a verdict — lighting, camera and skincare on the day can all shift it.
+              <CmsText field="a-single-view-of-how-your">A single view of how your skin looks today, combining the captured demonstration cosmetic signals. It's a snapshot, not a verdict — lighting, camera and skincare on the day can all shift it.</CmsText>
             </p>
             <Button asChild variant="scan" className="mt-5"><Link to="/recommendations" search={{ scan: scan.id }}>See ingredient recommendations <ArrowRight /></Link></Button>
             <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-sm">
@@ -74,10 +66,10 @@ function ResultsPage() {
 
       <section className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <h2 className="font-serif text-4xl">Skin-signal breakdown</h2>
+          <h2 className="font-serif text-4xl"><CmsText field="skin-signal-breakdown">Skin-signal breakdown</CmsText></h2>
           <div className="text-sm text-muted-foreground">Areas to support: {support.map((s) => s.short).join(", ")}</div>
         </div>
-        <p className="mb-4 text-xs text-muted-foreground">Demonstration data. Illustrative overlays are not detected findings.</p><SignalMap signals={result.signals} overall={result.overall} image={scan.thumbnail || undefined} confidence={result.confidence} />
+        <p className="mb-4 text-xs text-muted-foreground"><CmsText field="demonstration-data-illustrative-overlays-are-not">Demonstration data. Illustrative overlays are not detected findings.</CmsText></p><SignalMap signals={result.signals} overall={result.overall} image={scan.thumbnail || undefined} confidence={result.confidence} />
         <ul className="mt-8 divide-y divide-border border-y border-border">
           {available.map((s) => {
             const v = result.signals[s.key] ?? 0;
@@ -101,7 +93,7 @@ function ResultsPage() {
                     </div>
                     <details className="text-sm sm:col-span-2 lg:col-span-4">
                       <summary className="cursor-pointer text-muted-foreground hover:text-foreground">How this was assessed</summary>
-                      <p className="mt-2 max-w-2xl text-muted-foreground">{s.howAssessed} The prototype uses demonstration data, not detected findings.</p>
+                      <p className="mt-2 max-w-2xl text-muted-foreground">{s.howAssessed} <CmsText field="the-prototype-uses-demonstration-data-not">The prototype uses demonstration data, not detected findings.</CmsText></p>
                     </details>
                   </div>
                 )}
@@ -116,8 +108,8 @@ function ResultsPage() {
         <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 className="font-serif text-4xl">Your matched routine</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Products ranked by ingredients that support your areas to support.</p>
+              <h2 className="font-serif text-4xl"><CmsText field="your-matched-routine">Your matched routine</CmsText></h2>
+              <p className="mt-1 text-sm text-muted-foreground"><CmsText field="products-ranked-by-ingredients-that-support">Products ranked by ingredients that support your areas to support.</CmsText></p>
             </div>
             <div className="flex rounded-md border border-border p-1">
               {(["am", "pm"] as const).map((r) => (
@@ -159,5 +151,5 @@ function Info({ k, v }: { k: string; v: string }) {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen"><SiteHeader /><main>{children}</main><SiteFooter /></div>;
+  return <div className="min-h-screen"><SiteHeader /><main>{children}<CmsSections /></main><SiteFooter /></div>;
 }

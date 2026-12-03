@@ -130,6 +130,16 @@
   --hero-shade: linear-gradient(90deg, var(--background) 0%, color-mix(in oklab, var(--background) 88%, transparent) 25%, transparent 65%);
 }
 
+:root[data-brand-palette="plum"] {
+  --primary: #76426F;
+  --accent: #DBA5B7;
+}
+
+:root[data-brand-palette="slate"] {
+  --primary: #3E5573;
+  --accent: #9AB5CA;
+}
+
 @layer base {
   * { border-color: var(--color-border); letter-spacing: 0; }
   html { scroll-behavior: smooth; }

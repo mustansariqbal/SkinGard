@@ -28,6 +28,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      cms_documents: {
+        Row: {
+          key: string
+          stage: string
+          data: Json
+          revision: string
+          updated_at: string
+        }
+        Insert: {
+          key: string
+          stage: string
+          data: Json
+          revision?: string
+          updated_at?: string
+        }
+        Update: {
+          key?: string
+          stage?: string
+          data?: Json
+          revision?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       inci_products: {
         Row: InciProductRecord
         ComputedFields: never
@@ -331,6 +355,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cms_save_document: {
+        Args: {
+          document_key: string
+          document_data: Json
+          expected_revision: string | null
+          publish: boolean
+        }
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

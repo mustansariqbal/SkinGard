@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SiteCms } from "@/components/cms/site-cms";
 import { InciCms } from "@/components/skin/inci-cms";
 import { Logo, SignalBar } from "@/components/skin/ui";
 import { SIGNALS, type SignalKey } from "@/lib/skin/signals";
@@ -72,7 +73,7 @@ function AdminPage() {
     <Wrap signedIn>
       <h1 className="font-serif text-5xl">Admin dashboard</h1>
       <p className="mt-2 text-sm text-muted-foreground">Aggregated from anonymised, opted-in scan insights. No photos or personal details are stored here.</p>
-      {user && <InciCms userId={user.id} />}
+      {user && <><SiteCms userId={user.id} /><InciCms userId={user.id} /></>}
       <dl className="mt-8 grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
         {[["Opted-in scans", insights.length], ["Avg. SkinGrad Score", avg], ["Product interactions", events.length], ["Demo requests", demos.length]].map(([k, v]) => (
           <div key={k as string} className="bg-card p-5"><dt className="label-mono text-muted-foreground">{k}</dt><dd className="mt-2 font-serif text-4xl">{v}</dd></div>

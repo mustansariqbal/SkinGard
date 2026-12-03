@@ -1,3 +1,5 @@
+import { CmsSections, CmsText, useCmsPage } from "@/components/cms/published-content";
+import { cmsRoute } from "@/lib/cms/route";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
@@ -11,16 +13,7 @@ import { isCloudConfigured } from "@/integrations/supabase/availability";
 import { lovable } from "@/integrations/lovable/index";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({
-    meta: [
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { title: "Sign in — SkinGrad" },
-      { name: "description", content: "Sign in or create a SkinGrad account to save your scan history." },
-      { property: "og:title", content: "Sign in — SkinGrad" },
-      { property: "og:description", content: "Save and track your skin scans over time." },
-    ],
-  }),
+  ...cmsRoute("/auth", "Sign in — SkinGrad", "Sign in or create a SkinGrad account to save your scan history.", "Sign in — SkinGrad", "Save and track your skin scans over time."),
   component: AuthPage,
 });
 
@@ -30,6 +23,7 @@ const schema = z.object({
 });
 
 function AuthPage() {
+  const { copy } = useCmsPage();
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -74,20 +68,20 @@ function AuthPage() {
         <Link to="/" aria-label="SkinGrad home"><Logo /></Link>
         {!configured ? (
           <div className="mt-10 space-y-4">
-            <h1 className="font-serif text-4xl">Sign-in unavailable</h1>
-            <p className="text-muted-foreground">You can still try a demo scan and view results saved on this device.</p>
+            <h1 className="font-serif text-4xl"><CmsText field="sign-in-unavailable">Sign-in unavailable</CmsText></h1>
+            <p className="text-muted-foreground"><CmsText field="you-can-still-try-a-demo">You can still try a demo scan and view results saved on this device.</CmsText></p>
             <Button asChild><Link to="/progress">View my scans</Link></Button>
           </div>
         ) : sent ? (
           <div className="mt-10 space-y-4" role="status">
             <MailCheck className="size-8 text-primary" />
-            <h1 className="font-serif text-4xl">Check your email</h1>
-            <p className="text-muted-foreground">We've sent a confirmation link to {email}. Open it to finish creating your account.</p>
+            <h1 className="font-serif text-4xl"><CmsText field="check-your-email">Check your email</CmsText></h1>
+            <p className="text-muted-foreground"><CmsText field="we-ve-sent-a-confirmation-link">We've sent a confirmation link to</CmsText> {email}<CmsText field="open-it-to-finish-creating-your">. Open it to finish creating your account.</CmsText></p>
           </div>
         ) : (
           <>
-            <h1 className="mt-10 font-serif text-4xl">{mode === "signin" ? "Welcome back" : "Create your account"}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Save scans and track your skin over time.</p>
+            <h1 className="mt-10 font-serif text-4xl">{mode === "signin" ? (copy["welcome-back"] || "Welcome back") : (copy["create-your-account"] || "Create your account")}</h1>
+            <p className="mt-2 text-sm text-muted-foreground"><CmsText field="save-scans-and-track-your-skin">Save scans and track your skin over time.</CmsText></p>
             <Button variant="outline" className="mt-8 w-full" onClick={google}>Continue with Google</Button>
             <div className="label-mono my-6 text-center text-muted-foreground">or</div>
             <form onSubmit={submit} className="space-y-4" noValidate>
@@ -110,6 +104,7 @@ function AuthPage() {
             </p>
           </>
         )}
+        <CmsSections />
       </div>
     </div>
   );
