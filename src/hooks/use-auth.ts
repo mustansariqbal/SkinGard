@@ -15,10 +15,16 @@ export function useAuth() {
     }
     let active = true;
     let version = 0;
+    let activeUserId: string | undefined;
     const load = async (u: User | null) => {
       if (!active) return;
       const current = ++version;
-      setIsAdmin(false);
+      if (u?.id !== activeUserId) {
+        activeUserId = u?.id;
+        setIsAdmin(false);
+        setLoading(Boolean(u));
+      }
+      // Session refreshes recheck the role without unmounting the same user's editor.
       setUser(u);
       try {
         if (u) {
