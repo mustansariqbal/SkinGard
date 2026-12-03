@@ -73,6 +73,7 @@ function ProductsPage() {
           {!latest && <Button asChild variant="scan"><Link to="/scan"><ScanFace /> Scan my skin</Link></Button>}
         </div>
 
+        <Button asChild variant="outline" className="mt-6"><Link to="/recommendations">Match products by full ingredient list</Link></Button>
         <RoutineBuilder />
         <div className="mt-8 flex flex-wrap items-center gap-3 border-y border-border py-4">
           <div className="flex rounded-md border border-border p-1">

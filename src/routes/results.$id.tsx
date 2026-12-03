@@ -61,6 +61,7 @@ function ResultsPage() {
             <p className="mt-3 text-muted-foreground">
               A single view of how your skin looks today, combining the captured demonstration cosmetic signals. It's a snapshot, not a verdict — lighting, camera and skincare on the day can all shift it.
             </p>
+            <Button asChild variant="scan" className="mt-5"><Link to="/recommendations" search={{ scan: scan.id }}>See ingredient recommendations <ArrowRight /></Link></Button>
             <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-sm">
               <div><dt className="label-mono text-muted-foreground">Date</dt><dd>{new Date(scan.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</dd></div>
               <div><dt className="label-mono text-muted-foreground">Image confidence</dt><dd className={conf[1]}>{conf[0]}</dd></div>

@@ -6,6 +6,20 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
+type InciProductRecord = {
+  id: string
+  name: string
+  brand: string
+  kind: string
+  format: string
+  market: string
+  inci: string
+  source_url: string
+  reviewed_on: string
+  status: string
+  updated_at: string
+}
+
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
@@ -14,6 +28,14 @@ export type Database = {
   }
   public: {
     Tables: {
+      inci_products: {
+        Row: InciProductRecord
+        ComputedFields: never
+        Insert: Omit<InciProductRecord, "id" | "status" | "updated_at"> &
+          Partial<Pick<InciProductRecord, "id" | "status" | "updated_at">>
+        Update: Partial<InciProductRecord>
+        Relationships: []
+      }
       brands: {
         Row: {
           id: string

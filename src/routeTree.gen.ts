@@ -19,6 +19,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ProfessionalsRouteImport } from './routes/professionals'
 import { Route as ProgressRouteImport } from './routes/progress'
+import { Route as RecommendationsRouteImport } from './routes/recommendations'
 import { Route as ScanRouteImport } from './routes/scan'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ResultsIdRouteImport } from './routes/results.$id'
@@ -73,6 +74,11 @@ const ProgressRoute = ProgressRouteImport.update({
   path: '/progress',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RecommendationsRoute = RecommendationsRouteImport.update({
+  id: '/recommendations',
+  path: '/recommendations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScanRoute = ScanRouteImport.update({
   id: '/scan',
   path: '/scan',
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/products': typeof ProductsRoute
   '/professionals': typeof ProfessionalsRoute
   '/progress': typeof ProgressRoute
+  '/recommendations': typeof RecommendationsRoute
   '/scan': typeof ScanRoute
   '/terms': typeof TermsRoute
   '/results/$id': typeof ResultsIdRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/products': typeof ProductsRoute
   '/professionals': typeof ProfessionalsRoute
   '/progress': typeof ProgressRoute
+  '/recommendations': typeof RecommendationsRoute
   '/scan': typeof ScanRoute
   '/terms': typeof TermsRoute
   '/results/$id': typeof ResultsIdRoute
@@ -131,6 +139,7 @@ export interface FileRoutesById {
   '/products': typeof ProductsRoute
   '/professionals': typeof ProfessionalsRoute
   '/progress': typeof ProgressRoute
+  '/recommendations': typeof RecommendationsRoute
   '/scan': typeof ScanRoute
   '/terms': typeof TermsRoute
   '/results/$id': typeof ResultsIdRoute
@@ -148,6 +157,7 @@ export interface FileRouteTypes {
     | '/products'
     | '/professionals'
     | '/progress'
+    | '/recommendations'
     | '/scan'
     | '/terms'
     | '/results/$id'
@@ -163,6 +173,7 @@ export interface FileRouteTypes {
     | '/products'
     | '/professionals'
     | '/progress'
+    | '/recommendations'
     | '/scan'
     | '/terms'
     | '/results/$id'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/products'
     | '/professionals'
     | '/progress'
+    | '/recommendations'
     | '/scan'
     | '/terms'
     | '/results/$id'
@@ -194,6 +206,7 @@ export interface RootRouteChildren {
   ProductsRoute: typeof ProductsRoute
   ProfessionalsRoute: typeof ProfessionalsRoute
   ProgressRoute: typeof ProgressRoute
+  RecommendationsRoute: typeof RecommendationsRoute
   ScanRoute: typeof ScanRoute
   TermsRoute: typeof TermsRoute
   ResultsIdRoute: typeof ResultsIdRoute
@@ -271,6 +284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProgressRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/recommendations': {
+      id: '/recommendations'
+      path: '/recommendations'
+      fullPath: '/recommendations'
+      preLoaderRoute: typeof RecommendationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/scan': {
       id: '/scan'
       path: '/scan'
@@ -306,6 +326,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProductsRoute: ProductsRoute,
   ProfessionalsRoute: ProfessionalsRoute,
   ProgressRoute: ProgressRoute,
+  RecommendationsRoute: RecommendationsRoute,
   ScanRoute: ScanRoute,
   TermsRoute: TermsRoute,
   ResultsIdRoute: ResultsIdRoute,

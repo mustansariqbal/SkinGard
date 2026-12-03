@@ -68,6 +68,7 @@ export function SiteFooter() {
           <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm text-muted-foreground">
             <Link to="/scan" className="hover:text-foreground">Start a scan</Link>
             <Link to="/products" className="hover:text-foreground">Product matching</Link>
+            <Link to="/recommendations" className="hover:text-foreground">Ingredient recommendations</Link>
             <Link to="/progress" className="hover:text-foreground">My scans</Link>
             <Link to="/professionals" className="hover:text-foreground">For professionals</Link>
           </div>
