@@ -35,7 +35,7 @@ function CmsLogin() {
         password: String(fields.get("password") ?? ""),
       });
       if (signInError) throw signInError;
-      await navigate({ to: "/admin", replace: true });
+      await navigate({ to: "/admin", search: { section: "dashboard" }, replace: true });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Sign-in failed. Try again.");
     } finally {

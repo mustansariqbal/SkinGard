@@ -9,7 +9,6 @@ import { readEditorialDocument, saveEditorialDocument } from "@/lib/cms/data";
 import {
   EMPTY_PAGE,
   EMPTY_SETTINGS,
-  PAGE_KEYS,
   PAGES,
   SUPPORT_EMAIL,
   pageSchema,
@@ -23,63 +22,40 @@ import {
 } from "@/lib/cms/model";
 import { PAGE_COPY } from "@/lib/cms/page-copy";
 import { SITE_ORIGIN } from "@/lib/skin/site-origins";
-import { MediaLibrary, MediaUrlField } from "./media-library";
+import { MediaUrlField } from "./media-library";
 import { ContentBlocks } from "./published-content";
 
 const selectStyle = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
 const panelStyle = "space-y-5 rounded-xl border bg-card p-4 sm:p-6";
 const nativeHero = new Set<PageKey>(["/", "/about", "/professionals"]);
 
-export function SiteCms({ userId }: { userId: string }) {
-  const [page, setPage] = useState<PageKey>("/");
+export function SitePageEditor({ page, userId }: { page: PageKey; userId: string }) {
   return (
-    <section
-      aria-labelledby="site-cms"
-      className="my-8 rounded-2xl border bg-background p-4 sm:p-7"
-    >
-      <h2 id="site-cms" className="font-serif text-3xl">
-        Website CMS
-      </h2>
-      <Tabs defaultValue="pages" className="mt-5">
-        <TabsList className="h-auto flex-wrap justify-start">
-          <TabsTrigger value="pages">Pages & SEO</TabsTrigger>
-          <TabsTrigger value="media">Media library</TabsTrigger>
-          <TabsTrigger value="settings">Master settings</TabsTrigger>
-        </TabsList>
-        <TabsContent value="pages" className="mt-5 space-y-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="grid max-w-md flex-1 gap-2 text-sm font-medium">
-              Select a page
-              <select
-                className={selectStyle}
-                value={page}
-                onChange={(event) => setPage(event.target.value as PageKey)}
-              >
-                {PAGE_KEYS.map((path) => (
-                  <option key={path} value={path}>
-                    {PAGES[path].label} · {path}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {page !== "/results/$id" && (
-              <Button asChild variant="outline">
-                <a href={`${SITE_ORIGIN}${page}`} target="_blank" rel="noreferrer">
-                  Open live page <ExternalLink />
-                </a>
-              </Button>
-            )}
-          </div>
-          <DocumentLoader key={page} documentKey={page} userId={userId} />
-        </TabsContent>
-        <TabsContent value="media" className={`mt-5 ${panelStyle}`}>
-          <MediaLibrary />
-        </TabsContent>
-        <TabsContent value="settings" className="mt-5">
-          <DocumentLoader documentKey="settings" userId={userId} />
-        </TabsContent>
-      </Tabs>
-    </section>
+    <>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="mb-2 text-sm text-muted-foreground">Pages</p>
+          <h1 className="font-serif text-4xl">{PAGES[page].label}</h1>
+        </div>
+        {page !== "/results/$id" && (
+          <Button asChild variant="outline">
+            <a href={`${SITE_ORIGIN}${page}`} target="_blank" rel="noreferrer">
+              Open live page <ExternalLink />
+            </a>
+          </Button>
+        )}
+      </div>
+      <DocumentLoader key={page} documentKey={page} userId={userId} />
+    </>
+  );
+}
+
+export function SiteSettingsEditor({ userId }: { userId: string }) {
+  return (
+    <>
+      <h1 className="mb-6 font-serif text-4xl">Master settings</h1>
+      <DocumentLoader documentKey="settings" userId={userId} />
+    </>
   );
 }
 

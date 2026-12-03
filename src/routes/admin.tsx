@@ -2,7 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SiteCms } from "@/components/cms/site-cms";
+import { SitePageEditor, SiteSettingsEditor } from "@/components/cms/site-cms";
+import { MediaLibrary } from "@/components/cms/media-library";
+import { AdminNavigation, AdminNavigationDrawer, parseAdminSearch, type AdminSearch } from "@/components/cms/admin-navigation";
 import { InciCms } from "@/components/skin/inci-cms";
 import { Logo, SignalBar } from "@/components/skin/ui";
 import { SIGNALS, type SignalKey } from "@/lib/skin/signals";
@@ -12,6 +14,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/admin")({
+  validateSearch: parseAdminSearch,
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
@@ -29,21 +32,9 @@ export const Route = createFileRoute("/admin")({
 
 function AdminPage() {
   const { user, isAdmin, loading } = useAuth();
-  const q = useQuery({
-    queryKey: ["admin", user?.id],
-    enabled: isAdmin,
-    queryFn: async () => {
-      const [ins, ev, dr] = await Promise.all([
-        supabase.from("scan_insights").select("overall, signals, created_at").order("created_at", { ascending: false }).limit(1000),
-        supabase.from("product_events").select("product_id, event").limit(5000),
-        supabase.from("demo_requests").select("*").order("created_at", { ascending: false }).limit(20),
-      ]);
-      return { insights: ins.data ?? [], events: ev.data ?? [], demos: dr.data ?? [] };
-    },
-  });
-
+  const view = Route.useSearch();
   if (loading) return <Wrap><p className="py-24 text-center text-muted-foreground">Loading…</p></Wrap>;
-  if (!isAdmin)
+  if (!isAdmin || !user) {
     return (
       <Wrap signedIn={!!user}>
         <div className="py-24 text-center">
@@ -54,6 +45,40 @@ function AdminPage() {
         </div>
       </Wrap>
     );
+  }
+  return (
+    <Wrap signedIn view={view}>
+      {view.section === "pages" && <SitePageEditor page={view.page} userId={user.id} />}
+      {view.section === "media" && (
+        <>
+          <h1 className="mb-6 font-serif text-4xl">Media library</h1>
+          <div className="rounded-xl border bg-card p-4 sm:p-6"><MediaLibrary /></div>
+        </>
+      )}
+      {view.section === "settings" && <SiteSettingsEditor userId={user.id} />}
+      {view.section === "catalogue" && (
+        <>
+          <h1 className="font-serif text-4xl">Product catalogue</h1>
+          <InciCms userId={user.id} />
+        </>
+      )}
+      {view.section === "dashboard" && <AdminOverview userId={user.id} />}
+    </Wrap>
+  );
+}
+
+function AdminOverview({ userId }: { userId: string }) {
+  const q = useQuery({
+    queryKey: ["admin", userId],
+    queryFn: async () => {
+      const [ins, ev, dr] = await Promise.all([
+        supabase.from("scan_insights").select("overall, signals, created_at").order("created_at", { ascending: false }).limit(1000),
+        supabase.from("product_events").select("product_id, event").limit(5000),
+        supabase.from("demo_requests").select("*").order("created_at", { ascending: false }).limit(20),
+      ]);
+      return { insights: ins.data ?? [], events: ev.data ?? [], demos: dr.data ?? [] };
+    },
+  });
 
   const { insights = [], events = [], demos = [] } = q.data ?? {};
   const avg = insights.length ? Math.round(insights.reduce((a, b) => a + b.overall, 0) / insights.length) : 0;
@@ -70,10 +95,9 @@ function AdminPage() {
   }).sort((a, b) => b.total - a.total);
 
   return (
-    <Wrap signedIn>
-      <h1 className="font-serif text-5xl">Admin dashboard</h1>
+    <>
+      <h1 className="font-serif text-4xl">Admin dashboard</h1>
       <p className="mt-2 text-sm text-muted-foreground">Aggregated from anonymised, opted-in scan insights. No photos or personal details are stored here.</p>
-      {user && <><SiteCms userId={user.id} /><InciCms userId={user.id} /></>}
       <dl className="mt-8 grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
         {[["Opted-in scans", insights.length], ["Avg. SkinGrad Score", avg], ["Product interactions", events.length], ["Demo requests", demos.length]].map(([k, v]) => (
           <div key={k as string} className="bg-card p-5"><dt className="label-mono text-muted-foreground">{k}</dt><dd className="mt-2 font-serif text-4xl">{v}</dd></div>
@@ -130,23 +154,39 @@ function AdminPage() {
           </ul>
         )}
       </section>
-    </Wrap>
+    </>
   );
 }
 
-function Wrap({ children, signedIn }: { children: React.ReactNode; signedIn?: boolean }) {
+function Wrap({ children, signedIn, view }: {
+  children: React.ReactNode;
+  signedIn?: boolean;
+  view?: AdminSearch;
+}) {
   return (
     <div className="min-h-screen">
-      <header className="border-b border-border">
+      <header className="sticky top-0 z-30 border-b border-border bg-background">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 lg:px-8">
-          <Link to="/admin" aria-label="SkinGrad CMS"><Logo /></Link>
-          <nav aria-label="CMS" className="flex items-center gap-4 text-sm">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+            {view && <AdminNavigationDrawer view={view} />}
+            <Link to="/admin" search={{ section: "dashboard" }} aria-label="SkinGrad CMS"><Logo /></Link>
+          </div>
+          <nav aria-label="CMS account" className="flex items-center gap-4 text-sm">
             <a href={SITE_ORIGIN} className="text-muted-foreground hover:text-foreground">Visit SkinGrad</a>
             {signedIn && <Button variant="outline" size="sm" onClick={() => void supabase.auth.signOut()}>Sign out</Button>}
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-5 py-12 lg:px-8">{children}</main>
+      {view ? (
+        <div className="mx-auto grid max-w-7xl lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <aside className="sticky top-[73px] hidden max-h-[calc(100dvh-73px)] self-start overflow-y-auto border-r px-4 py-7 lg:block">
+            <AdminNavigation view={view} />
+          </aside>
+          <main className="min-w-0 px-5 py-8 sm:px-8 lg:py-10">{children}</main>
+        </div>
+      ) : (
+        <main className="mx-auto max-w-7xl px-5 py-12 lg:px-8">{children}</main>
+      )}
     </div>
   );
 }
