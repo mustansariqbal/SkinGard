@@ -87,7 +87,7 @@ export function AdminNavigationDrawer({ view }: { view: AdminSearch }) {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open CMS menu">
+        <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open CMS menu">
           <Menu aria-hidden />
         </Button>
       </SheetTrigger>

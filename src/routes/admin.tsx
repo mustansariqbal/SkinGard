@@ -178,8 +178,8 @@ function Wrap({ children, signedIn, view }: {
         </div>
       </header>
       {view ? (
-        <div className="mx-auto grid max-w-7xl lg:grid-cols-[16rem_minmax(0,1fr)]">
-          <aside className="sticky top-[73px] hidden max-h-[calc(100dvh-73px)] self-start overflow-y-auto border-r px-4 py-7 lg:block">
+        <div className="mx-auto grid max-w-7xl md:grid-cols-[13rem_minmax(0,1fr)] lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <aside className="sticky top-[73px] hidden max-h-[calc(100dvh-73px)] self-start overflow-y-auto border-r px-3 py-7 md:block lg:px-4">
             <AdminNavigation view={view} />
           </aside>
           <main className="min-w-0 px-5 py-8 sm:px-8 lg:py-10">{children}</main>
