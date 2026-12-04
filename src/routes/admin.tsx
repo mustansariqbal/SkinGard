@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SitePageEditor, SiteSettingsEditor } from "@/components/cms/site-cms";
+import { CustomerAccounts } from "@/components/cms/customer-accounts";
+import { PartnerInventory } from "@/components/cms/partner-inventory";
 import { MediaLibrary } from "@/components/cms/media-library";
 import { AdminNavigation, AdminNavigationDrawer, parseAdminSearch, type AdminSearch } from "@/components/cms/admin-navigation";
 import { InciCms } from "@/components/skin/inci-cms";
@@ -62,6 +64,8 @@ function AdminPage() {
           <InciCms userId={user.id} />
         </>
       )}
+      {view.section === "users" && <CustomerAccounts operatorId={user.id} />}
+      {view.section === "partners" && <PartnerInventory operatorId={user.id} />}
       {view.section === "dashboard" && <AdminOverview userId={user.id} />}
     </Wrap>
   );

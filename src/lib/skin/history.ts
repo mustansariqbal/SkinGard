@@ -103,6 +103,8 @@ export function useHistory() {
     refreshing: q.isFetching,
     error: q.isError,
     signedIn: !!user,
+    userId: user?.id,
+    authLoading: loading,
   };
 }
 

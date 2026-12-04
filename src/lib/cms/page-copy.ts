@@ -169,7 +169,7 @@ export const PAGE_COPY: Record<PageKey, Record<string, string>> = {
       "Sponsored placements are labelled as sponsored wherever they appear. Unlabelled suggestions come from ingredient matching only.",
     "products-and-recommendations-4-q": "Can I save products and build a routine?",
     "products-and-recommendations-4-a":
-      "Yes. You can save products, compare them side by side, and drag items into a morning and evening routine in the routine builder. Saved choices are kept on the browser you used.",
+      "Yes. You can save products, compare them side by side, and drag items into a morning and evening routine in the routine builder. Favourites sync to your account when signed in. Guest favourites stay on the browser you used.",
     "privacy-and-data-title": "Privacy and your data",
     "privacy-and-data-blurb": "What is stored, where, and how to remove it.",
     "privacy-and-data-1-q": "Where are my photos stored?",
@@ -214,7 +214,8 @@ export const PAGE_COPY: Record<PageKey, Record<string, string>> = {
     "scan-information-a-photo-you-capture":
       "Scan information: a photo you capture or upload, a cropped thumbnail, the scan date, image-quality notes, demonstration scores and confidence labels.",
     "saved-product-choices-products-you-save":
-      "Saved product choices: products you save on this browser.",
+      "Saved products and skin type: favourites and skin-type preferences can be saved to your account when signed in. Guest favourites stay in your browser.",
+    "partner-purchase-records": "Partner purchase records may include a SkinGrad user ID, order reference, purchase date, product, quantity, amount and order status.",
     "professional-demo-requests-your-name-business":
       "Professional demo requests: your name, business details, work email and any optional phone number or message you submit.",
     "use-only-photos-you-have-permission":
@@ -223,12 +224,12 @@ export const PAGE_COPY: Record<PageKey, Record<string, string>> = {
     "the-current-analysis-provider-is-simulated":
       "The current analysis provider is simulated. It does not send your full photo to an external skin-analysis AI service. Regular selfies do not capture UV, near-infrared or subsurface measurements.",
     "guest-scan-history-including-thumbnails-and":
-      "Guest scan history, including thumbnails and demonstration results, is saved in your browser’s local storage. Signed-in scans are saved in Lovable Cloud with your account ID and thumbnail. If cloud saving fails, a scan may be saved on your device instead. Saved product selections and sign-in session information also use browser storage.",
+      "Guest scan history, including thumbnails and demonstration results, is saved in your browser’s local storage. Signed-in scans are saved in Lovable Cloud with your account ID and thumbnail. If cloud saving fails, a scan may be saved on your device instead. Guest favourites and sign-in session information also use browser storage.",
     "guest-history-is-limited-to-the":
       "Guest history is limited to the most recent 30 scans. Browser storage remains until removed by the app, cleared by you, or cleared by your browser. Camera access requires your browser’s permission; uploading a photo is an alternative.",
     "how-information-is-used": "How information is used",
     "we-use-account-and-scan-information":
-      "We use account and scan information to provide sign-in, save and display history, compare demonstration results and suggest ingredient-matched products. Demo request information is used to review your enquiry and follow up.",
+      "We use account and scan information to provide sign-in, save favourites and scan history, and suggest ingredient-matched products. Authorised SkinGrad staff can review account details, scan scores, favourites, and purchases provided by participating partners. Demo request information is used to review your enquiry and follow up.",
     "the-catalogue-records-product-views-saves":
       "The catalogue records product views, saves, comparisons and clicks in the app’s database to understand product activity. These records contain a product ID and action, not a scan photo or account ID. This is separate from the visitor analytics described below.",
     "optional-anonymous-scan-insights": "Optional anonymous scan insights",
@@ -260,7 +261,7 @@ export const PAGE_COPY: Record<PageKey, Record<string, string>> = {
     "remove-saved-product-choices-clear-browser":
       ", remove saved product choices, clear browser storage and revoke camera permissions in your browser. Clearing browser storage does not remove scans already saved to your signed-in account.",
     "account-information-cloud-scans-and-demo":
-      "Account information, cloud scans and demo enquiries currently remain until removed; the prototype has no published automatic deletion schedule for these records. Contact the operator about access, correction, deletion, account removal or changes to optional insights consent. Available rights depend on your location. A dedicated self-service account-deletion or consent-change screen is not currently available.",
+      "Account information, cloud scans, partner purchase history and demo enquiries currently remain until removed; the prototype has no published automatic deletion schedule for these records. Contact the operator about access, correction, deletion, account removal or changes to optional insights consent. Available rights depend on your location. A dedicated self-service account-deletion or consent-change screen is not currently available.",
     "we-will-update-this-notice-as":
       "We will update this notice as the service changes. A real analysis provider or new processing purpose will need an updated explanation before launch.",
     title: "Privacy Policy",

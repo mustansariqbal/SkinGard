@@ -3,11 +3,12 @@ import { cmsRoute } from "@/lib/cms/route";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ScanFace } from "lucide-react";
-import { useState } from "react";
+import { useProductFavourites, useRecommendationSkinType } from "@/lib/skin/account-products";
+import { supabase } from "@/integrations/supabase/client";
+import { formatAmount } from "@/lib/cms/operations/partner-data";
 import { SiteFooter, SiteHeader } from "@/components/skin/site-chrome";
 import { Button } from "@/components/ui/button";
 import { isCloudConfigured } from "@/integrations/supabase/availability";
-import type { SkinPref } from "@/lib/skin/catalog";
 import { useHistory } from "@/lib/skin/history";
 import { inciPriorities, inciSourceUrl, rankInciProducts, SKIN_TYPES } from "@/lib/skin/inci";
 import { inciCatalogueKey, readInciCatalogue } from "@/lib/skin/inci-catalogue";
@@ -30,8 +31,9 @@ export const Route = createFileRoute("/recommendations")({
 function RecommendationsPage() {
   const { scan: scanId } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { scans, loading, error } = useHistory();
-  const [skinType, setSkinType] = useState<SkinPref>();
+  const { scans, loading, error, userId, authLoading } = useHistory();
+  const { skinType, busy: skinTypeBusy, failed: skinTypeFailed, selectSkinType } = useRecommendationSkinType(userId, authLoading);
+  const favourites = useProductFavourites(userId, authLoading, "inci");
   const cloudConfigured = isCloudConfigured();
   const catalogue = useQuery({
     queryKey: [...inciCatalogueKey, "published"],
@@ -42,6 +44,15 @@ function RecommendationsPage() {
   const priorities = inciPriorities(scan?.result.signals, skinType);
   const matches = rankInciProducts(catalogue.data ?? [], priorities, skinType);
   const hasPriorities = Object.keys(priorities).length > 0;
+  const offers = useQuery({
+    queryKey: ["partner-offers"],
+    enabled: cloudConfigured && matches.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("partner_offers").select("*").order("partner_name");
+      if (error) throw error;
+      return data;
+    },
+  });
 
   return (
     <>
@@ -62,8 +73,9 @@ function RecommendationsPage() {
             Skin type or preference
             <select
               value={skinType ?? ""}
+              disabled={skinTypeBusy}
               onChange={(event) => {
-                setSkinType(SKIN_TYPES.find((type) => type === event.target.value));
+                selectSkinType(SKIN_TYPES.find((type) => type === event.target.value));
               }}
               className="h-10 rounded-md border border-input bg-background px-3"
             >
@@ -123,6 +135,7 @@ function RecommendationsPage() {
           </div>
         </section>
 
+        {(skinTypeFailed || favourites.failed) && <p role="alert" className="mt-4 text-sm text-destructive">Account product preferences could not sync. Refresh to try again.</p>}
         <section aria-labelledby="recommendation-results" className="mt-10">
           <h2 id="recommendation-results" className="font-serif text-3xl">
             <CmsText field="your-matches">Your matches</CmsText>
@@ -160,7 +173,14 @@ function RecommendationsPage() {
                     <p className="label-mono text-primary">
                       {product.brand} · {product.kind}
                     </p>
-                    <h3 className="mt-2 font-serif text-3xl">{product.name}</h3>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="font-serif text-3xl">{product.name}</h3>
+                      <Button size="sm" type="button" variant="outline" disabled={favourites.busy}
+                        aria-label={`${favourites.saved.includes(product.id) ? "Unsave" : "Save"} ${product.name}`}
+                        aria-pressed={favourites.saved.includes(product.id)} onClick={() => favourites.toggle(product.id)}>
+                        {favourites.saved.includes(product.id) ? "Saved" : "Save"}
+                      </Button>
+                    </div>
                     <p className="mt-2 text-sm text-muted-foreground">
                       {product.format === "rinse-off" ? "Rinse-off" : "Leave-on"} · {product.market}
                     </p>
@@ -199,6 +219,13 @@ function RecommendationsPage() {
                         <ArrowUpRight className="size-4" aria-hidden="true" />
                       </a>
                     )}
+                    {offers.data?.filter((offer) => offer.inci_product_id === product.id && inciSourceUrl(offer.retailer_url)).map((offer) => (
+                      <div key={offer.id} className="mt-2 text-sm">
+                        <a href={inciSourceUrl(offer.retailer_url)} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">
+                          Available from {offer.partner_name}{offer.price_minor === null ? "" : ` · ${formatAmount(offer.price_minor, offer.currency)}`}
+                        </a>
+                      </div>
+                    ))}
                     <p className="mt-1 text-xs text-muted-foreground">
                       <CmsText field="label-reviewed">Label reviewed</CmsText>{" "}
                       {new Date(`${product.reviewed_on}T00:00:00Z`).toLocaleDateString(undefined, {

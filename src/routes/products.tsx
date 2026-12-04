@@ -10,7 +10,7 @@ import { ProductImage } from "@/components/skin/ui";
 import { BRAND_MAP, INGREDIENTS, INGREDIENT_MAP, matchProducts, type Category, type Product, type SkinPref } from "@/lib/skin/catalog";
 import { SIGNALS } from "@/lib/skin/signals";
 import { useHistory, logProductEvent } from "@/lib/skin/history";
-import { scanStore, useSaved } from "@/lib/skin/store";
+import { useProductFavourites } from "@/lib/skin/account-products";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/products")({
@@ -22,9 +22,9 @@ const CATS: Category[] = ["Cleanser", "Toner", "Serum", "Moisturiser", "Sunscree
 const PREFS: SkinPref[] = ["Dry", "Oily", "Combination", "Sensitive", "Normal"];
 
 function ProductsPage() {
-  const { scans } = useHistory();
+  const { scans, userId, authLoading } = useHistory();
   const latest = scans[0] ?? null;
-  const saved = useSaved();
+  const { saved, busy: favouritesBusy, failed: favouritesFailed, toggle: toggleFavourite } = useProductFavourites(userId, authLoading, "catalogue");
   const [routine, setRoutine] = useState<"all" | "am" | "pm">("all");
   const [cat, setCat] = useState<Category | "">("");
   const [pref, setPref] = useState<SkinPref | "">("");
@@ -66,6 +66,7 @@ function ProductsPage() {
           {!latest && <Button asChild variant="scan"><Link to="/scan"><ScanFace /> Scan my skin</Link></Button>}
         </div>
 
+        {favouritesFailed && <p role="alert" className="mt-4 text-sm text-destructive">Account favourites could not sync. Try again after refreshing.</p>}
         <Button asChild variant="outline" className="mt-6"><Link to="/recommendations">Match products by full ingredient list</Link></Button>
         <RoutineBuilder />
         <div className="mt-8 flex flex-wrap items-center gap-3 border-y border-border py-4">
@@ -108,7 +109,7 @@ function ProductsPage() {
         ) : (
           <div className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
             {list.map(({ product: p, match, reasons }) => (
-              <ProductCard key={p.id} p={p} match={latest ? match : null} reasons={reasons} saved={saved.includes(p.id)} comparing={compare.includes(p.id)} onCompare={() => toggleCompare(p.id)} />
+              <ProductCard key={p.id} p={p} match={latest ? match : null} reasons={reasons} saved={saved.includes(p.id)} saveDisabled={favouritesBusy} onSave={() => { toggleFavourite(p.id); if (!saved.includes(p.id)) logProductEvent(p.id, "save"); }} comparing={compare.includes(p.id)} onCompare={() => toggleCompare(p.id)} />
             ))}
           </div>
         )}
@@ -123,7 +124,7 @@ function ProductsPage() {
   );
 }
 
-function ProductCard({ p, match, reasons, saved, comparing, onCompare }: { p: Product; match: number | null; reasons: string[]; saved: boolean; comparing: boolean; onCompare: () => void }) {
+function ProductCard({ p, match, reasons, saved, saveDisabled, onSave, comparing, onCompare }: { p: Product; match: number | null; reasons: string[]; saved: boolean; saveDisabled: boolean; onSave: () => void; comparing: boolean; onCompare: () => void }) {
   return (
     <article draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", p.id)} className="flex flex-col gap-3">
       <div className="relative">
@@ -145,7 +146,7 @@ function ProductCard({ p, match, reasons, saved, comparing, onCompare }: { p: Pr
       <div className="mt-auto flex items-center justify-between pt-2">
         <span className="font-mono">£{p.price}</span>
         <div className="flex gap-1">
-          <Button variant="ghost" size="icon" aria-label={saved ? "Unsave" : "Save"} aria-pressed={saved} onClick={() => { scanStore.toggleSaved(p.id); if (!saved) logProductEvent(p.id, "save"); }}>
+          <Button variant="ghost" size="icon" aria-label={saved ? "Unsave" : "Save"} aria-pressed={saved} disabled={saveDisabled} onClick={onSave}>
             {saved ? <BookmarkCheck className="text-primary" /> : <Bookmark />}
           </Button>
           <Button variant="ghost" size="icon" aria-label="Compare" aria-pressed={comparing} onClick={onCompare}><GitCompare className={cn(comparing && "text-primary")} /></Button>

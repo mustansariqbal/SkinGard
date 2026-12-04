@@ -1,6 +1,16 @@
 import { useState } from "react";
 import { Link, linkOptions } from "@tanstack/react-router";
-import { ChevronDown, Files, Images, LayoutDashboard, Menu, Package, Settings } from "lucide-react";
+import {
+  ChevronDown,
+  Files,
+  Images,
+  LayoutDashboard,
+  Menu,
+  Package,
+  Settings,
+  Store,
+  Users,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { PAGE_KEYS, PAGES, type PageKey } from "@/lib/cms/model";
@@ -8,7 +18,10 @@ import { cn } from "@/lib/utils";
 
 export type AdminSearch =
   | { section: "pages"; page: PageKey }
-  | { section: "dashboard" | "media" | "settings" | "catalogue"; page?: undefined };
+  | {
+      section: "dashboard" | "media" | "settings" | "catalogue" | "users" | "partners";
+      page?: undefined;
+    };
 
 export function parseAdminSearch(search: Record<string, unknown>): AdminSearch {
   switch (search["section"]) {
@@ -19,6 +32,8 @@ export function parseAdminSearch(search: Record<string, unknown>): AdminSearch {
     case "media":
     case "settings":
     case "catalogue":
+    case "users":
+    case "partners":
       return { section: search["section"] };
     default:
       return { section: "dashboard" };
@@ -76,6 +91,8 @@ export function AdminNavigation({ view, onChoose }: { view: AdminSearch; onChoos
         </li>
         <li>{item("Media library", { section: "media" }, <Images aria-hidden />)}</li>
         <li>{item("Ingredient catalogue", { section: "catalogue" }, <Package aria-hidden />)}</li>
+        <li>{item("Users", { section: "users" }, <Users aria-hidden />)}</li>
+        <li>{item("Partner inventory", { section: "partners" }, <Store aria-hidden />)}</li>
         <li>{item("Master settings", { section: "settings" }, <Settings aria-hidden />)}</li>
       </ul>
     </nav>

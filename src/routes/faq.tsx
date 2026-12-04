@@ -80,7 +80,7 @@ const CATEGORIES: FaqCategory[] = [
       },
       {
         q: "Can I save products and build a routine?",
-        a: "Yes. You can save products, compare them side by side, and drag items into a morning and evening routine in the routine builder. Saved choices are kept on the browser you used.",
+        a: "Yes. You can save products, compare them side by side, and drag items into a morning and evening routine in the routine builder. Favourites sync to your account when signed in. Guest favourites stay on the browser you used.",
       },
     ],
   },

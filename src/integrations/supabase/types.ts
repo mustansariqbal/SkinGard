@@ -20,6 +20,44 @@ type InciProductRecord = {
   updated_at: string
 }
 
+type OperationTable<Row, RequiredFields extends keyof Row = keyof Row> = {
+  Row: Row
+  Insert: Pick<Row, RequiredFields> & Partial<Omit<Row, RequiredFields>>
+  Update: Partial<Row>
+  Relationships: []
+}
+
+type PartnerRow = {
+  id: string
+  name: string
+  platform: string
+  website_url: string
+  active: boolean
+  created_at: string
+}
+
+type InventoryRow = {
+  id: string
+  partner_id: string
+  inci_product_id: string
+  sku: string
+  quantity: number | null
+  price_minor: number | null
+  currency: string
+  retailer_url: string
+  listed: boolean
+  updated_at: string
+}
+
+type CustomerScan = {
+  id: string
+  created_at: string
+  overall: number
+  signals: Json
+  confidence: string
+  provider: string
+}
+
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
@@ -28,6 +66,21 @@ export type Database = {
   }
   public: {
     Tables: {
+      partners: OperationTable<PartnerRow, "name">
+      partner_inventory: OperationTable<InventoryRow, "partner_id" | "inci_product_id" | "sku" | "currency">
+      partner_import_runs: OperationTable<{
+        id: string; partner_id: string; kind: string; row_count: number; created_at: string
+      }, "partner_id" | "kind" | "row_count">
+      customer_preferences: OperationTable<{ user_id: string; skin_type: string | null }, "user_id">
+      customer_favourites: OperationTable<{
+        user_id: string; source: string; product_key: string; created_at: string
+      }, "user_id" | "source" | "product_key">
+      customer_purchases: OperationTable<{
+        id: string; user_id: string; partner_id: string; inventory_id: string;
+        product_name: string; product_brand: string; external_order_id: string; external_line_id: string;
+        purchased_at: string; quantity: number; amount_minor: number; currency: string; status: string
+      }>
+
       cms_media_trash: {
         Row: { object_name: string; restoring: boolean; purging: boolean }
         Insert: { object_name: string; restoring?: boolean; purging?: boolean }
@@ -358,9 +411,30 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      partner_offers: {
+        Row: {
+          id: string; inci_product_id: string; partner_name: string; price_minor: number | null;
+          currency: string; retailer_url: string
+        }
+        Relationships: []
+      }
     }
     Functions: {
+      cms_can_read_customers: { Args: Record<never, never>; Returns: boolean }
+      cms_list_customers: {
+        Args: { search_text: string; page_offset: number }
+        Returns: {
+          id: string; email: string | null; display_name: string | null; registered_at: string;
+          confirmed_at: string | null; last_sign_in_at: string | null; insights_consent: boolean
+        }[]
+      }
+      cms_customer_scans: {
+        Args: { customer_id: string; page_offset: number }
+        Returns: CustomerScan[]
+      }
+      cms_import_partner_inventory: { Args: { partner: string; rows: Json }; Returns: number }
+      cms_import_partner_purchases: { Args: { partner: string; rows: Json }; Returns: number }
+
       cms_restore_media_state: {
         Args: { name: string }
         Returns: boolean
