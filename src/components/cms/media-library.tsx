@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -13,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MEDIA_BUCKET } from "@/lib/cms/model";
 
 const mediaQuery = ["cms", "media"];
+const trashBucket = "cms-media-trash";
 const extensions: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -24,10 +26,18 @@ const extensions: Record<string, string> = {
 export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void }) {
   const queryClient = useQueryClient();
   const [batch, setBatch] = useState(0);
+  const [inTrash, setInTrash] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<string>();
+  const browsingTrash = !onChoose && inTrash;
   const [message, setMessage] = useState("");
-  const bucket = supabase.storage.from(MEDIA_BUCKET);
+  const bucket = supabase.storage.from(browsingTrash ? trashBucket : MEDIA_BUCKET);
+  function showTrash(open: boolean) {
+    setInTrash(open);
+    setBatch(0);
+    setMessage("");
+  }
   const media = useQuery({
-    queryKey: [...mediaQuery, batch],
+    queryKey: [...mediaQuery, browsingTrash, batch, Boolean(onChoose)],
     queryFn: async () => {
       const { data, error } = await bucket.list("", {
         limit: 25,
@@ -35,8 +45,47 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
         sortBy: { column: "created_at", order: "desc" },
       });
       if (error) throw error;
-      return data;
+      const files = data.filter((file) => !!file.id);
+      if (onChoose || browsingTrash || !files.length) return { files, used: [] };
+      const usage = await supabase.rpc("cms_used_media", { names: files.map(({ name }) => name) });
+      if (usage.error) throw usage.error;
+      return { files, used: usage.data ?? [] };
     },
+  });
+
+  const move = useMutation({
+    mutationFn: async ({ name, restore }: { name: string; restore: boolean }) => {
+      if (restore) {
+        const existing = await supabase.rpc("cms_restore_media_state", { name });
+        if (existing.error) throw existing.error;
+        if (existing.data) return;
+      } else {
+        const reservation = await supabase.rpc("cms_reserve_media_trash", { name });
+        if (reservation.error) throw reservation.error;
+      }
+      const from = restore ? trashBucket : MEDIA_BUCKET;
+      const to = restore ? MEDIA_BUCKET : trashBucket;
+      const { error } = await supabase.storage
+        .from(from)
+        .move(name, name, { destinationBucket: to });
+      if (error) throw error;
+      if (restore) {
+        const restored = await supabase.rpc("cms_restore_media_state", { name });
+        if (restored.error) throw restored.error;
+        if (!restored.data)
+          throw new Error("The restored image could not be found in the library.");
+      }
+    },
+    onSuccess: (_, { restore }) => {
+      setPendingDelete(undefined);
+      if (batch > 0 && media.data?.files.length === 1) setBatch(batch - 1);
+      setMessage(restore ? "Image restored to the library." : "Image moved to Trash.");
+    },
+    onError: (error) => {
+      setPendingDelete(undefined);
+      setMessage(error.message || "Could not move the image.");
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: mediaQuery }),
   });
   const upload = useMutation({
     mutationFn: async (file: File) => {
@@ -54,7 +103,7 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
       const { error } = await bucket.upload(name, file, {
         contentType: file.type,
         upsert: false,
-        cacheControl: "31536000",
+        cacheControl: "300",
       });
       if (error) throw error;
       return bucket.getPublicUrl(name).data.publicUrl;
@@ -68,77 +117,140 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
     onError: (error) => setMessage(error.message || "Image upload failed."),
   });
 
+  const files = media.data?.files ?? [];
   return (
     <div className="space-y-5">
-      <div>
-        <label className="grid max-w-sm gap-2 text-sm font-medium">
-          Upload public image
-          <Input
-            type="file"
-            accept={IMAGE_TYPES}
-            disabled={upload.isPending}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file) {
-                setMessage("");
-                upload.mutate(file);
-              }
-            }}
-          />
-        </label>
-        <p className="mt-2 text-xs text-muted-foreground">
-          JPG, PNG, WebP, AVIF or GIF, up to 8 MB. Anyone with the image URL can open it.
-        </p>
-        <p className="text-sm" role="status">
-          {upload.isPending ? "Uploading…" : message}
-        </p>
-      </div>
+      {!onChoose && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={!browsingTrash}
+            onClick={() => showTrash(false)}
+          >
+            Images
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={browsingTrash}
+            onClick={() => showTrash(true)}
+          >
+            Trash
+          </Button>
+        </div>
+      )}
+      {!browsingTrash && (
+        <div>
+          <label className="grid max-w-sm gap-2 text-sm font-medium">
+            Upload public image
+            <Input
+              type="file"
+              accept={IMAGE_TYPES}
+              disabled={upload.isPending}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) {
+                  setMessage("");
+                  upload.mutate(file);
+                }
+              }}
+            />
+          </label>
+          <p className="mt-2 text-xs text-muted-foreground">
+            JPG, PNG, WebP, AVIF or GIF, up to 8 MB. Anyone with the image URL can open it.
+          </p>
+        </div>
+      )}
+      <p className="text-sm" role="status">
+        {upload.isPending ? "Uploading…" : move.isPending ? "Moving image…" : message}
+      </p>
       {media.isPending && <p className="text-sm">Loading media…</p>}
       {media.isError && (
         <p role="alert" className="text-sm text-destructive">
           {media.error.message}
         </p>
       )}
-      {media.data?.length === 0 && (
-        <p className="text-sm text-muted-foreground">No images uploaded yet.</p>
+      {media.isSuccess && files.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          {browsingTrash ? "Trash is empty." : "No images uploaded yet."}
+        </p>
       )}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {media.data?.slice(0, 24).map((file) => {
+        {files.slice(0, 24).map((file) => {
           const url = bucket.getPublicUrl(file.name).data.publicUrl;
-          const label = file.name.replace(/-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?=\.)/i, "");
+          const label = mediaLabel(file.name);
+          const used = media.data?.used.includes(file.name);
           return (
             <li key={file.id} className="min-w-0 space-y-2 rounded-lg border p-2">
-              <img
-                className="aspect-square w-full rounded bg-muted object-contain"
-                src={url}
-                alt=""
-                loading="lazy"
-              />
+              {!browsingTrash && (
+                <img
+                  className="aspect-square w-full rounded bg-muted object-contain"
+                  src={url}
+                  alt=""
+                  loading="lazy"
+                />
+              )}
               <p className="truncate text-xs" title={label}>
                 {label}
               </p>
-              <Button
-                size="sm"
-                variant="outline"
-                type="button"
-                aria-label={`${onChoose ? "Use" : "Copy link to"} ${label}`}
-                onClick={() => {
-                  if (onChoose) onChoose(url);
-                  else
-                    void navigator.clipboard.writeText(url).then(
-                      () => setMessage("Image link copied."),
-                      () => setMessage("Could not copy the image link."),
-                    );
-                }}
-              >
-                {onChoose ? "Use image" : "Copy link"}
-              </Button>
+              {browsingTrash ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  type="button"
+                  disabled={move.isPending}
+                  aria-label={`Restore ${label}`}
+                  onClick={() => {
+                    setMessage("");
+                    move.mutate({ name: file.name, restore: true });
+                  }}
+                >
+                  Restore
+                </Button>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    type="button"
+                    aria-label={`${onChoose ? "Use" : "Copy link to"} ${label}`}
+                    onClick={() => {
+                      if (onChoose) onChoose(url);
+                      else
+                        void navigator.clipboard.writeText(url).then(
+                          () => setMessage("Image link copied."),
+                          () => setMessage("Could not copy the image link."),
+                        );
+                    }}
+                  >
+                    {onChoose ? "Use image" : "Copy link"}
+                  </Button>
+                  {!onChoose &&
+                    (used ? (
+                      <span className="px-2 text-xs text-muted-foreground">In use</span>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={move.isPending}
+                        aria-label={`Delete ${label}`}
+                        onClick={() => setPendingDelete(file.name)}
+                      >
+                        Delete
+                      </Button>
+                    ))}
+                </div>
+              )}
             </li>
           );
         })}
       </ul>
-      {(batch > 0 || (media.data?.length ?? 0) > 24) && (
+      {(batch > 0 || files.length > 24) && (
         <div className="flex gap-2">
           <Button
             type="button"
@@ -153,15 +265,60 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
             type="button"
             variant="outline"
             size="sm"
-            disabled={(media.data?.length ?? 0) <= 24}
+            disabled={files.length <= 24}
             onClick={() => setBatch(batch + 1)}
           >
             Next
           </Button>
         </div>
       )}
+      {!onChoose && (
+        <Dialog
+          open={!!pendingDelete}
+          onOpenChange={(open) => {
+            if (!open && !move.isPending) setPendingDelete(undefined);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Delete image?</DialogTitle>
+              <DialogDescription>
+                {pendingDelete ? mediaLabel(pendingDelete) : ""} will move to Trash. You can restore
+                it there.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={move.isPending}
+                onClick={() => setPendingDelete(undefined)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={!pendingDelete || move.isPending}
+                onClick={() => {
+                  if (pendingDelete) {
+                    setMessage("");
+                    move.mutate({ name: pendingDelete, restore: false });
+                  }
+                }}
+              >
+                Move to Trash
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
+}
+
+function mediaLabel(name: string) {
+  return name.replace(/-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?=\.)/i, "");
 }
 
 export function MediaUrlField({

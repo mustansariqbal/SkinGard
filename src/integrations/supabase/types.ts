@@ -355,6 +355,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cms_restore_media_state: {
+        Args: { name: string }
+        Returns: boolean
+      }
+      cms_reserve_media_trash: {
+        Args: { name: string }
+        Returns: undefined
+      }
+      cms_used_media: {
+        Args: { names: string[] }
+        Returns: string[]
+      }
       cms_save_document: {
         Args: {
           document_key: string
