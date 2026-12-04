@@ -27,7 +27,8 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
   const queryClient = useQueryClient();
   const [batch, setBatch] = useState(0);
   const [inTrash, setInTrash] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<string>();
+  const [pendingDelete, setPendingDelete] = useState<{ name: string; permanent: boolean }>();
+  const permanent = pendingDelete?.permanent ?? false;
   const browsingTrash = !onChoose && inTrash;
   const [message, setMessage] = useState("");
   const bucket = supabase.storage.from(browsingTrash ? trashBucket : MEDIA_BUCKET);
@@ -38,7 +39,11 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
   }
   const media = useQuery({
     queryKey: [...mediaQuery, browsingTrash, batch, Boolean(onChoose)],
-    queryFn: async () => {
+    queryFn: async (): Promise<{
+      files: { name: string }[];
+      used: string[];
+      purging: string[];
+    }> => {
       const { data, error } = await bucket.list("", {
         limit: 25,
         offset: batch * 24,
@@ -46,10 +51,20 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
       });
       if (error) throw error;
       const files = data.filter((file) => !!file.id);
-      if (onChoose || browsingTrash || !files.length) return { files, used: [] };
-      const usage = await supabase.rpc("cms_used_media", { names: files.map(({ name }) => name) });
+      if (onChoose || !files.length) return { files, used: [], purging: [] };
+      const names = files.map(({ name }) => name);
+      if (browsingTrash) {
+        const { data: reservations, error } = await supabase
+          .from("cms_media_trash")
+          .select("object_name")
+          .in("object_name", names)
+          .eq("purging", true);
+        if (error) throw error;
+        return { files, used: [], purging: reservations.map(({ object_name }) => object_name) };
+      }
+      const usage = await supabase.rpc("cms_used_media", { names });
       if (usage.error) throw usage.error;
-      return { files, used: usage.data ?? [] };
+      return { files, used: usage.data ?? [], purging: [] };
     },
   });
 
@@ -87,6 +102,32 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
     },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: mediaQuery }),
   });
+  const purge = useMutation({
+    mutationFn: async (name: string) => {
+      const reservation = await supabase.rpc("cms_reserve_media_purge", { name });
+      if (reservation.error) throw reservation.error;
+      if (!reservation.data) return;
+
+      const { data, error } = await supabase.storage.from(trashBucket).remove([name]);
+      if (error) throw error;
+      if (!data?.length) {
+        const remaining = await supabase.rpc("cms_reserve_media_purge", { name });
+        if (remaining.error) throw remaining.error;
+        if (remaining.data) throw new Error("The image is still in Trash. Please try again.");
+      }
+    },
+    onSuccess: () => {
+      setPendingDelete(undefined);
+      if (batch > 0 && media.data?.files.length === 1) setBatch(batch - 1);
+      setMessage("Image permanently deleted.");
+    },
+    onError: (error) => {
+      setPendingDelete(undefined);
+      setMessage(error.message || "Could not permanently delete the image.");
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: mediaQuery }),
+  });
+
   const upload = useMutation({
     mutationFn: async (file: File) => {
       const extension = extensions[file.type];
@@ -118,6 +159,7 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
   });
 
   const files = media.data?.files ?? [];
+  const busy = move.isPending || purge.isPending;
   return (
     <div className="space-y-5">
       {!onChoose && (
@@ -127,6 +169,7 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
             variant="outline"
             size="sm"
             aria-pressed={!browsingTrash}
+            disabled={busy}
             onClick={() => showTrash(false)}
           >
             Images
@@ -136,6 +179,7 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
             variant="outline"
             size="sm"
             aria-pressed={browsingTrash}
+            disabled={busy}
             onClick={() => showTrash(true)}
           >
             Trash
@@ -149,7 +193,7 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
             <Input
               type="file"
               accept={IMAGE_TYPES}
-              disabled={upload.isPending}
+              disabled={upload.isPending || busy}
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
@@ -166,7 +210,13 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
         </div>
       )}
       <p className="text-sm" role="status">
-        {upload.isPending ? "Uploading…" : move.isPending ? "Moving image…" : message}
+        {upload.isPending
+          ? "Uploading…"
+          : purge.isPending
+            ? "Deleting image…"
+            : move.isPending
+              ? "Moving image…"
+              : message}
       </p>
       {media.isPending && <p className="text-sm">Loading media…</p>}
       {media.isError && (
@@ -185,7 +235,7 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
           const label = mediaLabel(file.name);
           const used = media.data?.used.includes(file.name);
           return (
-            <li key={file.id} className="min-w-0 space-y-2 rounded-lg border p-2">
+            <li key={file.name} className="min-w-0 space-y-2 rounded-lg border p-2">
               {!browsingTrash && (
                 <img
                   className="aspect-square w-full rounded bg-muted object-contain"
@@ -198,19 +248,34 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
                 {label}
               </p>
               {browsingTrash ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  type="button"
-                  disabled={move.isPending}
-                  aria-label={`Restore ${label}`}
-                  onClick={() => {
-                    setMessage("");
-                    move.mutate({ name: file.name, restore: true });
-                  }}
-                >
-                  Restore
-                </Button>
+                <div className="flex flex-wrap items-center gap-1">
+                  {!media.data?.purging.includes(file.name) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      type="button"
+                      disabled={busy}
+                      aria-label={`Restore ${label}`}
+                      onClick={() => {
+                        setMessage("");
+                        move.mutate({ name: file.name, restore: true });
+                      }}
+                    >
+                      Restore
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    type="button"
+                    disabled={busy}
+                    className="text-destructive"
+                    aria-label={`Permanently delete ${label}`}
+                    onClick={() => setPendingDelete({ name: file.name, permanent: true })}
+                  >
+                    Permanently delete
+                  </Button>
+                </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-1">
                   <Button
@@ -237,9 +302,9 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
                         type="button"
                         variant="ghost"
                         size="sm"
-                        disabled={move.isPending}
+                        disabled={busy}
                         aria-label={`Delete ${label}`}
-                        onClick={() => setPendingDelete(file.name)}
+                        onClick={() => setPendingDelete({ name: file.name, permanent: false })}
                       >
                         Delete
                       </Button>
@@ -256,7 +321,7 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
             type="button"
             variant="outline"
             size="sm"
-            disabled={batch === 0}
+            disabled={busy || batch === 0}
             onClick={() => setBatch(batch - 1)}
           >
             Previous
@@ -265,7 +330,7 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
             type="button"
             variant="outline"
             size="sm"
-            disabled={files.length <= 24}
+            disabled={busy || files.length <= 24}
             onClick={() => setBatch(batch + 1)}
           >
             Next
@@ -276,22 +341,24 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
         <Dialog
           open={!!pendingDelete}
           onOpenChange={(open) => {
-            if (!open && !move.isPending) setPendingDelete(undefined);
+            if (!open && !busy) setPendingDelete(undefined);
           }}
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Delete image?</DialogTitle>
+              <DialogTitle>{permanent ? "Permanently delete image?" : "Delete image?"}</DialogTitle>
               <DialogDescription>
-                {pendingDelete ? mediaLabel(pendingDelete) : ""} will move to Trash. You can restore
-                it there.
+                {pendingDelete && mediaLabel(pendingDelete.name)}{" "}
+                {permanent
+                  ? "will be permanently deleted. This action cannot be undone."
+                  : "will move to Trash. You can restore it there."}
               </DialogDescription>
             </DialogHeader>
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
-                disabled={move.isPending}
+                disabled={busy}
                 onClick={() => setPendingDelete(undefined)}
               >
                 Cancel
@@ -299,15 +366,16 @@ export function MediaLibrary({ onChoose }: { onChoose?: (url: string) => void })
               <Button
                 type="button"
                 variant="destructive"
-                disabled={!pendingDelete || move.isPending}
+                disabled={!pendingDelete || busy}
                 onClick={() => {
                   if (pendingDelete) {
                     setMessage("");
-                    move.mutate({ name: pendingDelete, restore: false });
+                    if (permanent) purge.mutate(pendingDelete.name);
+                    else move.mutate({ name: pendingDelete.name, restore: false });
                   }
                 }}
               >
-                Move to Trash
+                {permanent ? "Permanently delete" : "Move to Trash"}
               </Button>
             </div>
           </DialogContent>

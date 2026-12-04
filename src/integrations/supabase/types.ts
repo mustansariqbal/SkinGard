@@ -28,6 +28,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      cms_media_trash: {
+        Row: { object_name: string; restoring: boolean; purging: boolean }
+        Insert: { object_name: string; restoring?: boolean; purging?: boolean }
+        Update: { object_name?: string; restoring?: boolean; purging?: boolean }
+        Relationships: []
+      }
       cms_documents: {
         Row: {
           key: string
@@ -356,6 +362,10 @@ export type Database = {
     }
     Functions: {
       cms_restore_media_state: {
+        Args: { name: string }
+        Returns: boolean
+      }
+      cms_reserve_media_purge: {
         Args: { name: string }
         Returns: boolean
       }
