@@ -42,7 +42,7 @@ async function signedInUserId() {
   if (!isCloudConfigured()) return undefined;
   const { data, error } = await supabase.auth.getUser();
   if (error && !isAuthSessionMissingError(error)) throw new Error("Could not verify your sign-in.");
-  return data.user?.id;
+  return data.user && !data.user.is_anonymous ? data.user.id : undefined;
 }
 
 async function insertAccountScan(scan: StoredScan, userId: string) {
@@ -61,7 +61,7 @@ async function insertAccountScan(scan: StoredScan, userId: string) {
     })
     .select("id")
     .single();
-  if (!error && data) return { id: data.id, inserted: true };
+  if (!error && data) return { id: data.id };
   if (error?.code === "23505") {
     const { data: existing } = await supabase
       .from("scans")
@@ -69,7 +69,7 @@ async function insertAccountScan(scan: StoredScan, userId: string) {
       .eq("user_id", userId)
       .eq("id", scan.id)
       .maybeSingle();
-    if (existing) return { id: existing.id, inserted: false };
+    if (existing) return { id: existing.id };
   }
   throw new Error("Could not confirm the scan was saved to your account.");
 }
@@ -83,16 +83,9 @@ export async function saveScan(
   if (expectedUserId !== undefined && (userId ?? null) !== expectedUserId) {
     throw new Error("Your sign-in changed. Sign in again before saving the scan.");
   }
-  if (!userId) {
-    scanStore.add(scan);
-    return scan.id;
-  }
-  const { id, inserted } = await insertAccountScan(scan, userId);
+  if (!userId) throw new Error("Sign in with a registered account before saving scans.");
+  const { id } = await insertAccountScan(scan, userId);
   await queryClient.invalidateQueries({ queryKey: ["scans", userId] });
-  if (inserted && scan.result.provider === "api")
-    void recordOptedInInsight(userId, scan).catch(() => {
-      // Optional sharing must not turn a saved scan into a failed scan.
-    });
   return id;
 }
 
@@ -118,21 +111,10 @@ export function useMoveDeviceScans() {
   });
 }
 
-async function recordOptedInInsight(userId: string, scan: StoredScan) {
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("insights_consent")
-    .eq("id", userId)
-    .maybeSingle();
-  if (!profile?.insights_consent) return;
-  await supabase.from("scan_insights").insert({
-    overall: scan.result.overall,
-    signals: scan.result.signals as unknown as NonNullable<Json>,
-  });
-}
-
 export function useHistory() {
-  const { user, loading } = useAuth();
+  const auth = useAuth();
+  const { loading } = auth;
+  const user = auth.user?.is_anonymous ? null : auth.user;
   const local = useScans();
   const q = useQuery({
     queryKey: ["scans", user?.id],

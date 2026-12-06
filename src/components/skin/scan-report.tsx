@@ -58,7 +58,8 @@ export function ScanReportBody({
       </section>
       <section>
         <h3 className="font-serif text-2xl">Suggested products</h3>
-        <p className="mt-2 text-sm">Selected skin type: {report.skinType ?? "Not set"}</p>
+        <p className="mt-2 text-sm">{report.onDevice ? "Photo-estimated skin type" : "Selected skin type"}: {report.skinType ?? (report.onDevice ? "Uncertain" : "Not set")}</p>
+        {report.evidence?.skinTypeReason && <p className="mt-1 text-sm text-muted-foreground">{report.evidence.skinTypeReason}</p>}
         <p className="mt-1 text-sm text-muted-foreground">{report.productBasis}</p>
         {matchesLoading && (
           <p role="status" className="mt-3 text-sm">

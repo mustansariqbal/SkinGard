@@ -1,3 +1,4 @@
+import { readAppearanceEvidence, isMeasuredAnalysis } from "./appearance-evidence";
 import type { SkinPref } from "./catalog";
 import { inciPriorities, rankInciProducts, type InciProduct } from "./inci";
 import { z } from "zod";
@@ -42,7 +43,7 @@ function readCaptureChecks(quality: unknown) {
 }
 
 export function personalScanSignals(scan?: Pick<ScanReportInput, "provider" | "signals">) {
-  return scan?.provider === "api" ? scan.signals : undefined;
+  return scan && isMeasuredAnalysis(scan.provider) ? scan.signals : undefined;
 }
 
 export function makeScanReport(
@@ -50,7 +51,10 @@ export function makeScanReport(
   skinType: SkinPref | undefined,
   catalogue: readonly InciProduct[],
 ) {
-  const sample = scan.provider !== "api";
+  const sample = !isMeasuredAnalysis(scan.provider);
+  const onDevice = scan.provider === "on-device";
+  const evidence = onDevice ? readAppearanceEvidence(scan.quality) : undefined;
+  const matchedSkinType = onDevice ? (evidence?.skinType ?? undefined) : skinType;
   const signals = SIGNALS.map(({ key, label, observations, ingredientFamilies }) => {
     const value = scan.signals?.[key];
     const score =
@@ -65,27 +69,29 @@ export function makeScanReport(
           ? "This scan does not contain a score for this signal."
           : sample
             ? `Example: ${observations[band(score)]}`
-            : `${bandLabel(score)} based on the recorded score. No observation was supplied by the analysis provider.`,
+            : ((key === "texture" || key === "tone" ? evidence?.[key] : undefined) ??
+              "Based on the recorded photo score."),
       supportiveIngredients: score === undefined ? [] : ingredientFamilies,
       score,
       grade: score === undefined ? "Unmeasured" : bandLabel(score),
     };
   });
-  const products = rankInciProducts(
-    catalogue,
-    inciPriorities(personalScanSignals(scan), skinType),
-    skinType,
-  ).slice(0, 6);
+  const priorities = reportPriorities(scan, matchedSkinType);
+  const products = rankInciProducts(catalogue, priorities, matchedSkinType).slice(0, 6);
 
   return {
     ...scan,
     sample,
+    onDevice,
+    evidence,
     overallExplanation: sample
       ? "This score combines the example signal grades."
-      : "This score combines the available graded signals.",
+      : onDevice
+        ? `This index combines texture and tone estimates from ${evidence?.captures ?? 1} ${evidence?.captures === 1 || !evidence?.captures ? "photo" : "photos"} on an internal 0–100 scale.`
+        : "This score combines the available graded signals.",
     signals,
     products,
-    skinType,
+    skinType: matchedSkinType,
     dateLabel: new Intl.DateTimeFormat("en-GB", {
       dateStyle: "medium",
       timeStyle: "short",
@@ -93,12 +99,31 @@ export function makeScanReport(
     }).format(new Date(scan.date)),
     assessment: sample
       ? "Demonstration report. Example scores do not measure your skin."
-      : "Cosmetic assessment of visible appearance. Image conditions can affect the results.",
+      : onDevice
+        ? "SkinGrad photo analysis (beta). Estimates visible texture and tone in this photo. Lighting and camera conditions can affect the results."
+        : "Cosmetic assessment of visible appearance. Image conditions can affect the results.",
     productBasis: sample
       ? "Suggestions use your selected skin type and published ingredient lists. Example scores are excluded."
-      : "Suggestions use this scan’s measured signals, your selected skin type and published ingredient lists.",
+      : onDevice
+        ? "Suggestions use the visible signals, any skin-type estimate from the photo, and published ingredient lists."
+        : "Suggestions use this scan’s graded signals and published ingredient lists.",
     checks: readCaptureChecks(scan.quality),
   };
+}
+
+export function reportPriorities(
+  scan: Pick<ScanReportInput, "provider" | "signals"> | undefined,
+  skinType: SkinPref | undefined,
+) {
+  const priorities = inciPriorities(personalScanSignals(scan), skinType);
+  if (scan?.provider === "on-device") {
+    // Published ingredients can support a visible signal even when the photo shows little variation.
+    for (const signal of ["texture", "tone"] as const) {
+      if (typeof scan.signals[signal] === "number")
+        priorities[signal] = Math.max(0.2, priorities[signal] ?? 0);
+    }
+  }
+  return priorities;
 }
 
 export type ScanReport = ReturnType<typeof makeScanReport>;

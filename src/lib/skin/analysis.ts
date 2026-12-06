@@ -1,5 +1,6 @@
 /** Analysis providers are selected separately from the demonstration shown in the CRM. */
 import { SIGNALS, type SignalKey } from "./signals";
+import type { AppearanceEvidence } from "./appearance-evidence";
 import type { QualityReport } from "./quality";
 import { DEMO_SIGNALS } from "./spectrum";
 
@@ -12,12 +13,14 @@ export interface AnalysisResult {
   overall: number;
   signals: Partial<Record<SignalKey, number>>;
   confidence: "high" | "medium" | "low";
-  provider: "simulated" | "api";
+  provider: "simulated" | "api" | "on-device";
   analyzedAt: string;
+  photo?: string;
+  evidence?: AppearanceEvidence;
 }
 
 export interface AnalysisProvider {
-  name: "simulated" | "api";
+  name: "simulated" | "api" | "on-device";
   analyze(input: AnalysisInput): Promise<AnalysisResult>;
 }
 
@@ -63,7 +66,12 @@ export const simulatedProvider: AnalysisProvider = {
   },
 };
 
-export function getAnalysisProvider(): AnalysisProvider | undefined {
-  // Customer reports require a validated skin-analysis service.
-  return undefined;
+export function getAnalysisProvider(): AnalysisProvider {
+  return {
+    name: "on-device",
+    async analyze(input) {
+      const { analyseVisibleFace } = await import("./visible-appearance");
+      return analyseVisibleFace(input);
+    },
+  };
 }

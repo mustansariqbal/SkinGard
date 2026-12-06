@@ -1,3 +1,4 @@
+import type { AppearanceEvidence } from "./appearance-evidence";
 import { assessFaceAngle, assessFacePosition, faceBounds, type FaceBounds } from "./face-capture";
 
 export type CheckStatus = "pass" | "warn" | "fail" | "unverified";
@@ -8,6 +9,8 @@ export interface QualityReport {
   position: { status: CheckStatus; note: string; faces: number | null };
   angle: { status: CheckStatus; note: string };
   overall: "good" | "fair" | "poor";
+  evidence?: AppearanceEvidence;
+  report_photo_shared?: boolean;
   blocking:
     | null
     | "no-face"

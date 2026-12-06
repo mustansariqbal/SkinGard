@@ -18,7 +18,7 @@ const CATEGORIES: FaqCategory[] = [
     items: [
       {
         q: "What is SkinGrad?",
-        a: "SkinGrad is an experimental cosmetic skin-guidance experience. You take a photo of your face, the app walks you through a guided scan, and you receive a SkinGrad Score with a breakdown of twelve appearance signals and ingredient-matched product suggestions.",
+        a: "SkinGrad is an experimental cosmetic skin-guidance experience. A signed-in face scan estimates visible texture and tone in the actual photo, shows which facial areas informed those estimates, and suggests products using published ingredient lists.",
       },
       {
         q: "Do I need special equipment?",
@@ -26,7 +26,7 @@ const CATEGORIES: FaqCategory[] = [
       },
       {
         q: "Do I need an account?",
-        a: "No. You can run a scan as a guest and your history stays on the device you used. Creating an account saves scans to your account so you can review them from anywhere, and it lets you choose whether anonymous insight records are stored.",
+        a: "Yes. Sign in with a registered account to take a face scan and access your reports across devices.",
       },
       {
         q: "Is it free?",
@@ -41,7 +41,7 @@ const CATEGORIES: FaqCategory[] = [
     items: [
       {
         q: "Are my scores real skin measurements?",
-        a: "Not yet. SkinGrad currently generates demonstration scores. The multispectral views are illustrations, not captured UV, near-infrared or subsurface findings, and no accuracy claim is made for them.",
+        a: "SkinGrad estimates visible texture and tone from a phone photo. Those estimates can vary with camera, lighting and the way the photo is taken.",
       },
       {
         q: "How long does a scan take?",
@@ -91,11 +91,11 @@ const CATEGORIES: FaqCategory[] = [
     items: [
       {
         q: "Where are my photos stored?",
-        a: "Guest scans, including thumbnails and demonstration results, stay in your browser's local storage on the device you used. Signed-in scans are stored in Lovable Cloud with your account. The current analysis provider is simulated and does not send your full photo to an external skin-analysis service.",
+        a: "Face analysis runs on your device. SkinGrad saves the cropped preview and report with your account. You can choose whether to share a cropped preview with authorised CRM staff.",
       },
       {
-        q: "What are anonymous scan insights?",
-        a: "If you turn on the insights option in your profile, the app stores a separate record of your overall score and signal values so trends can be understood in aggregate. That record contains no photo, no thumbnail and no user ID, so it cannot be traced back to your account. Turning the option on is never required to sign up or run a scan.",
+        q: "Can I take an anonymous scan?",
+        a: "New scans require a registered account and are saved to that account.",
       },
       {
         q: "How do I delete my scans?",
@@ -203,7 +203,7 @@ function FaqPage() {
           <div className="mb-10 border-l-2 border-primary bg-secondary/50 p-5 text-sm leading-relaxed">
             <p className="font-medium"><CmsText field="prototype-notice">Prototype notice</CmsText></p>
             <p className="mt-2 text-muted-foreground">
-              <CmsText field="skingrad-is-an-experimental-cosmetic-guidance">SkinGrad is an experimental cosmetic guidance experience. Scores shown today are demonstration values, not measured skin findings, and nothing here is medical advice.</CmsText>
+              <CmsText field="skingrad-is-an-experimental-cosmetic-guidance">SkinGrad is an experimental cosmetic guidance experience. SkinGrad provides cosmetic photo estimates. It does not diagnose or measure skin conditions.</CmsText>
             </p>
           </div>
 

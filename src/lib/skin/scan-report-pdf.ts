@@ -94,9 +94,28 @@ export async function createScanReportPdf(report: ScanReport, photo?: string): P
     try {
       const preview = await pdf.embedJpg(photo);
       const image = preview.scaleToFit(108, 108);
-      heading("Standard-light photo");
-      page.drawImage(preview, { x: margin, y: y - image.height + 6, ...image });
+      heading(report.evidence ? "Findings on your scan photo" : "Standard-light photo");
+      const bottom = y - image.height + 6;
+      page.drawImage(preview, { x: margin, y: bottom, ...image });
+      for (const marker of report.evidence?.markers ?? []) {
+        page.drawEllipse({
+          x: margin + marker.x * image.width,
+          y: bottom + (1 - marker.y) * image.height,
+          xScale: marker.rx * image.width,
+          yScale: marker.ry * image.height,
+          borderWidth: 1.3,
+          borderColor: marker.signal === "texture" ? rgb(0.94, 0.73, 0.3) : rgb(0.47, 0.88, 0.84),
+          borderDashArray: marker.signal === "tone" ? [3, 2] : undefined,
+        });
+      }
       y -= image.height;
+      for (const marker of report.evidence?.markers ?? []) {
+        const label =
+          marker.signal === "texture"
+            ? "Solid outline: visible texture contrast"
+            : "Dashed outline: local tone variation";
+        line(label + " / " + marker.region, { size: 9, color: muted });
+      }
     } catch {
       line("The saved photo preview could not be included.", { color: muted });
     }
@@ -142,7 +161,11 @@ export async function createScanReportPdf(report: ScanReport, photo?: string): P
   line("Standard light is the reference view for a phone capture.");
   line(`Dedicated equipment required: ${specialCaptureModes.join(", ")}.`, { color: muted });
   heading("Suggested products");
-  line(`Selected skin type: ${report.skinType ?? "Not set"}`);
+  line(
+    (report.onDevice ? "Photo-estimated skin type: " : "Selected skin type: ") +
+      (report.skinType ?? (report.onDevice ? "Uncertain" : "Not set")),
+  );
+  if (report.evidence?.skinTypeReason) line(report.evidence.skinTypeReason, { color: muted });
   line(report.productBasis, { color: muted });
   if (!report.products.length) line("No ingredient matches are available for these inputs.");
   for (const { product, reasons, fragrance } of report.products) {

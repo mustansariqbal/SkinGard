@@ -1,3 +1,4 @@
+import { isMeasuredAnalysis } from "@/lib/skin/appearance-evidence";
 import { CmsSections, CmsText } from "@/components/cms/published-content";
 import { cmsRoute } from "@/lib/cms/route";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -35,7 +36,7 @@ function ProgressPage() {
   const [a, setA] = useState(1);
   const [b, setB] = useState(0);
 
-  const measured = scans.filter((scan) => scan.result.provider === "api");
+  const measured = scans.filter((scan) => isMeasuredAnalysis(scan.result.provider));
   const latest = measured[b];
   const prev = measured[a];
   const chrono = [...measured].reverse();
@@ -182,14 +183,14 @@ function ProgressPage() {
                 {scans.map((s) => (
                   <li key={s.id} className="flex items-center gap-4 py-4">
                     {s.thumbnail ? <img src={s.thumbnail} alt="" className="size-14 rounded-md object-cover" /> : <div className="size-14 rounded-md bg-secondary" />}
-                    {s.result.provider === "api" ? <Link to="/results/$id" params={{ id: s.id }} className="flex-1 hover:text-primary">
+                    {isMeasuredAnalysis(s.result.provider) ? <Link to="/results/$id" params={{ id: s.id }} className="flex-1 hover:text-primary">
                       <div className="font-medium">{new Date(s.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</div>
                       <div className="text-xs text-muted-foreground">Confidence: {s.result.confidence}</div>
                     </Link> : <div className="flex-1">
                       <div className="font-medium">{new Date(s.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</div>
                       <div className="text-xs text-muted-foreground">Demonstration record</div>
                     </div>}
-                    {s.result.provider === "api" && <span className="font-serif text-3xl">{s.result.overall}</span>}
+                    {isMeasuredAnalysis(s.result.provider) && <span className="font-serif text-3xl">{s.result.overall}</span>}
                     <Button variant="ghost" size="icon" aria-label="Delete scan" onClick={() => setToDelete(s.id)}><Trash2 /></Button>
                   </li>
                 ))}

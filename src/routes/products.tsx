@@ -1,3 +1,4 @@
+import { isMeasuredAnalysis } from "@/lib/skin/appearance-evidence";
 import { CmsSections, CmsText } from "@/components/cms/published-content";
 import { cmsRoute } from "@/lib/cms/route";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -24,7 +25,7 @@ const PREFS: SkinPref[] = ["Dry", "Oily", "Combination", "Sensitive", "Normal"];
 
 function ProductsPage() {
   const { scans, userId, authLoading } = useHistory();
-  const latest = scans.find((scan) => scan.result.provider === "api");
+  const latest = scans.find((scan) => isMeasuredAnalysis(scan.result.provider));
   const { saved, busy: favouritesBusy, failed: favouritesFailed, toggle: toggleFavourite } = useProductFavourites(userId, authLoading, "catalogue");
   const [routine, setRoutine] = useState<"all" | "am" | "pm">("all");
   const [cat, setCat] = useState<Category | "">("");

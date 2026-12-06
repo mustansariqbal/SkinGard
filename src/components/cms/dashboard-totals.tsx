@@ -45,6 +45,7 @@ export function DashboardTotals({ operatorId }: { operatorId: string }) {
         {customers ? (
           <>
             <Stats
+              section="users"
               values={[
                 ["Registered accounts", customers.registered_users],
                 ["Saved scans", customers.saved_scans],
@@ -69,6 +70,7 @@ export function DashboardTotals({ operatorId }: { operatorId: string }) {
           </Link>
         </h2>
         <Stats
+          section="partners"
           values={[
             ["Partners", partners.total],
             ["Active partners", partners.active],
@@ -81,13 +83,20 @@ export function DashboardTotals({ operatorId }: { operatorId: string }) {
   );
 }
 
-function Stats({ values }: { values: [string, number][] }) {
+function Stats({ values, section }: { values: [string, number][]; section: "users" | "partners" }) {
   return (
     <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
       {values.map(([label, value]) => (
         <div key={label}>
-          <dt className="text-xs text-muted-foreground">{label}</dt>
-          <dd className="mt-1 font-serif text-3xl">{value.toLocaleString()}</dd>
+          <dt className="text-xs text-muted-foreground">
+            <Link to="/admin" search={{ section }} className="block rounded-md p-2 hover:bg-muted">
+              {label}
+              <span className="mt-1 block font-serif text-3xl text-foreground">
+                {value.toLocaleString()}
+              </span>
+            </Link>
+          </dt>
+          <dd className="sr-only">{value.toLocaleString()}</dd>
         </div>
       ))}
     </dl>

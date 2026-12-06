@@ -1,3 +1,4 @@
+import { isMeasuredAnalysis } from "@/lib/skin/appearance-evidence";
 import { CmsSections, CmsText } from "@/components/cms/published-content";
 import { cmsRoute } from "@/lib/cms/route";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -8,7 +9,7 @@ import { SiteFooter, SiteHeader } from "@/components/skin/site-chrome";
 import { Disclaimer, ScoreRing } from "@/components/skin/ui";
 import { bandLabel } from "@/lib/skin/signals";
 import { useScan } from "@/lib/skin/history";
-import { SignalMap } from "@/components/skin/signal-map";
+import { ReportPhoto } from "@/components/skin/report-photo";
 import { DownloadScanReport, ScanReportBody } from "@/components/skin/scan-report";
 import { useAuth } from "@/hooks/use-auth";
 import { useRecommendationSkinType } from "@/lib/skin/account-products";
@@ -83,7 +84,7 @@ function ResultsPage() {
       </Shell>
     );
 
-  if (scan.result.provider !== "api") {
+  if (!isMeasuredAnalysis(scan.result.provider)) {
     return (
       <Shell>
         <div className="px-5 py-24 text-center">
@@ -144,7 +145,7 @@ function ResultsPage() {
         className="mx-auto max-w-5xl space-y-8 px-5 py-10 lg:px-8"
         aria-label="Report preview"
       >
-        <label className="grid max-w-xs gap-2 text-sm font-medium">
+        {!report.onDevice && <label className="grid max-w-xs gap-2 text-sm font-medium">
           Skin type
           <select
             className="h-10 rounded-md border border-input bg-background px-3"
@@ -159,7 +160,7 @@ function ResultsPage() {
               <option key={type}>{type}</option>
             ))}
           </select>
-        </label>
+        </label>}
         <ScanReportBody
           report={report}
           matchesLoading={matchesLoading}
@@ -169,52 +170,26 @@ function ResultsPage() {
           <h2 id="capture-views" className="font-serif text-2xl">
             Capture views
           </h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(100px,145px)_1fr]">
-            {scan.thumbnail && (
-              <figure>
-                <img
-                  src={scan.thumbnail}
-                  alt="Your standard-light scan photo"
-                  className="aspect-[3/4] w-full max-w-40 rounded-lg border object-cover"
-                />
-                <figcaption className="mt-2 text-sm text-muted-foreground">
-                  Standard-light photo
-                </figcaption>
-              </figure>
-            )}
+          <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(160px,256px)_1fr]">
+            {scan.thumbnail && <ReportPhoto photo={scan.thumbnail} evidence={report.evidence} />}
             <div className="rounded-lg border bg-card p-4">
               <p className="text-sm text-muted-foreground">
-                {scan.thumbnail
-                  ? "The saved photo is the standard-light reference."
-                  : "There is no photo attached to this report."}{" "}
-                The other capture modes require dedicated equipment.
+                {report.evidence
+                  ? "The outlines mark the sampled areas that contributed most to these photo estimates."
+                  : "The standard-light preview shows the saved photo where available."}
               </p>
               <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                 {specialCaptureModes.map((mode) => (
                   <li key={mode} className="rounded-md border px-3 py-2">
-                    {mode}{" "}
+                    {mode}
                     <span className="block text-xs text-muted-foreground">
-                      Unavailable for phone scans
+                      Requires dedicated equipment
                     </span>
                   </li>
                 ))}
               </ul>
             </div>
           </div>
-          <details className="mt-4">
-            <summary className="cursor-pointer font-medium">
-              Illustrative comparison preview
-            </summary>
-            <p className="my-3 text-sm text-muted-foreground">
-              These overlays are illustrations. They do not show detected findings.
-            </p>
-            <SignalMap
-              signals={scan.result.signals}
-              overall={scan.result.overall}
-              image={report.sample ? undefined : scan.thumbnail || undefined}
-              confidence={report.sample ? "Sample" : report.confidence}
-            />
-          </details>
         </section>
         <Disclaimer />
         <div className="flex flex-wrap gap-3">

@@ -63,7 +63,7 @@ export const PAGE_COPY: Record<PageKey, Record<string, string>> = {
       "Ingredients deserve explanations. Demonstrations deserve labels. Future analysis needs validation, not inflated promises.",
     "value-3-title": "Personal by choice",
     "value-3-body":
-      "Guest scans stay on your device. Accounts make history available, and anonymous scan insights require an explicit opt-in.",
+      "New scans are saved to your SkinGrad account. You choose whether to share your cropped preview with authorised staff.",
     "about-us": "About us",
     skingrad: "SkinGrad",
     "skin-understanding-ingredient-clarity-care-that":
@@ -98,12 +98,12 @@ export const PAGE_COPY: Record<PageKey, Record<string, string>> = {
     "read-all-faqs": "Read all FAQs",
     "are-my-scores-real-skin-measurements": "Are my scores real skin measurements?",
     "not-yet-skingrad-currently-generates-demonstration":
-      "Not yet. SkinGrad currently generates demonstration scores. Multispectral views are illustrations, not captured UV or subsurface findings.",
+      "SkinGrad estimates visible texture and tone from a standard-light photo. Phone scans do not capture UV or subsurface findings.",
     "where-can-i-find-or-delete": "Where can I find or delete my scans?",
     open: "Open",
     "my-scans": "My scans",
     "to-review-or-delete-individual-scans":
-      "to review or delete individual scans. Guest scans stay on the device where they were created; account scans are saved in Lovable Cloud.",
+      "to review or delete individual scans. New scans are saved to your SkinGrad account.",
     "can-skingrad-help-with-a-medical": "Can SkinGrad help with a medical concern?",
     "skingrad-is-for-cosmetic-guidance-only":
       "SkinGrad is for cosmetic guidance only. For a medical concern or persistent skin reaction, contact a qualified healthcare professional.",
@@ -143,7 +143,7 @@ export const PAGE_COPY: Record<PageKey, Record<string, string>> = {
     "scans-and-results-blurb": "How a scan works and what the numbers mean.",
     "scans-and-results-1-q": "Are my scores real skin measurements?",
     "scans-and-results-1-a":
-      "Not yet. SkinGrad currently generates demonstration scores. The multispectral views are illustrations, not captured UV, near-infrared or subsurface findings, and no accuracy claim is made for them.",
+      "SkinGrad estimates visible texture and tone from a standard-light photo. Lighting and camera conditions can affect results.",
     "scans-and-results-2-q": "How long does a scan take?",
     "scans-and-results-2-a":
       "A guided scan takes under a minute: you line your face up with the oval guide, hold still while the lighting and position are checked, then the sequence runs through quality, calibration, signal and score steps before your results appear.",
@@ -174,7 +174,7 @@ export const PAGE_COPY: Record<PageKey, Record<string, string>> = {
     "privacy-and-data-blurb": "What is stored, where, and how to remove it.",
     "privacy-and-data-1-q": "Where are my photos stored?",
     "privacy-and-data-1-a":
-      "Guest scans, including thumbnails and demonstration results, stay in your browser's local storage on the device you used. Signed-in scans are stored in Lovable Cloud with your account. The current analysis provider is simulated and does not send your full photo to an external skin-analysis service.",
+      "Guest scans, including thumbnails and demonstration results, stay in your browser's local storage on the device you used. Face analysis runs on your device. SkinGrad saves the cropped preview and report with your account.",
     "privacy-and-data-2-q": "What are anonymous scan insights?",
     "privacy-and-data-2-a":
       "If you turn on the insights option in your profile, the app stores a separate record of your overall score and signal values so trends can be understood in aggregate. That record contains no photo, no thumbnail and no user ID, so it cannot be traced back to your account. Turning the option on is never required to sign up or run a scan.",
@@ -210,7 +210,7 @@ export const PAGE_COPY: Record<PageKey, Record<string, string>> = {
       ". The operator’s country and full legal details are awaiting confirmation.",
     "information-you-provide": "Information you provide",
     "account-information-your-email-address-sign":
-      "Account information: your email address, sign-in credentials handled by our authentication service, and your optional insights-consent choice. Google or Lovable sign-in also involves the provider you choose.",
+      "Account information: your email address, sign-in credentials handled by our authentication service, and your optional insights-consent choice. Sign-in is handled by our authentication service.",
     "scan-information-a-photo-you-capture":
       "Scan information: a photo you capture or upload, a cropped thumbnail, the scan date, image-quality notes, demonstration scores and confidence labels.",
     "saved-product-choices-products-you-save":
@@ -224,7 +224,7 @@ export const PAGE_COPY: Record<PageKey, Record<string, string>> = {
     "the-current-analysis-provider-is-simulated":
       "The current analysis provider is simulated. It does not send your full photo to an external skin-analysis AI service. Regular selfies do not capture UV, near-infrared or subsurface measurements.",
     "guest-scan-history-including-thumbnails-and":
-      "Guest scan history, including thumbnails and demonstration results, is saved in your browser’s local storage. Signed-in scans are saved in Lovable Cloud with your account ID and thumbnail. If cloud saving fails, a scan may be saved on your device instead. Guest favourites and sign-in session information also use browser storage.",
+      "Guest scan history, including thumbnails and demonstration results, is saved in your browser’s local storage. Signed-in scans are saved to your account with the cropped face preview. If cloud saving fails, a scan may be saved on your device instead. Guest favourites and sign-in session information also use browser storage.",
     "guest-history-is-limited-to-the":
       "Guest history is limited to the most recent 30 scans. Browser storage remains until removed by the app, cleared by you, or cleared by your browser. Camera access requires your browser’s permission; uploading a photo is an alternative.",
     "how-information-is-used": "How information is used",
@@ -239,8 +239,8 @@ export const PAGE_COPY: Record<PageKey, Record<string, string>> = {
       "This option is not required to create an account or run a scan. The scores currently come from a demonstration provider, not measured skin findings. Because the insight records have no user ID, they cannot be linked back to your account to remove a specific record.",
     "visitor-analytics-and-hosting": "Visitor analytics and hosting",
     "lovable-s-visitor-analytics-uses-no":
-      "Lovable’s visitor analytics uses no cookies, stores nothing on your device, does not keep IP addresses and does not identify visitors. Lovable collects this data for us.",
-    "lovable-s-privacy-policy": "Lovable’s privacy policy",
+      "Optional analytics are controlled in the visitor’s preferences.",
+    "lovable-s-privacy-policy": "SkinGrad’s privacy policy",
     "explains-how-it-handles-it": "explains how it handles it.",
     "it-records-the-pages-visited-where":
       "It records the pages visited, where visitors came from, their country, browser, operating system and device type, how long they stay, how fast pages load, errors, and clicks on buttons and links. Detailed data is kept for 90 days and daily summaries for a year.",
@@ -250,7 +250,7 @@ export const PAGE_COPY: Record<PageKey, Record<string, string>> = {
       "Our hosting provider sets one strictly necessary cookie. It makes sure every page you load comes from the same version of the site. It holds no information about you and expires within 7 days.",
     "service-providers-and-external-links": "Service providers and external links",
     "lovable-provides-hosting-lovable-cloud-data":
-      "Lovable provides hosting, Lovable Cloud data storage, authentication and visitor analytics. If you choose a social sign-in option, that provider processes the sign-in under its own privacy terms. Google Fonts supplies the typefaces used on the site; requesting those files connects your browser to Google.",
+      "SkinGrad uses Cloudflare for hosting and a managed provider for data storage and authentication. If you choose a social sign-in option, that provider processes the sign-in under its own privacy terms. Google Fonts supplies the typefaces used on the site; requesting those files connects your browser to Google.",
     "links-to-skincare-brands-and-other":
       "Links to skincare brands and other external websites take you to services governed by their own policies. An ingredient match does not send your scan photo to a product brand.",
     "provider-processing-may-take-place-outside":

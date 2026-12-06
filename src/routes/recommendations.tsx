@@ -1,3 +1,4 @@
+import { isMeasuredAnalysis, readAppearanceEvidence } from "@/lib/skin/appearance-evidence";
 import { CmsSections, CmsText } from "@/components/cms/published-content";
 import { cmsRoute } from "@/lib/cms/route";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -10,9 +11,9 @@ import { SiteFooter, SiteHeader } from "@/components/skin/site-chrome";
 import { Button } from "@/components/ui/button";
 import { isCloudConfigured } from "@/integrations/supabase/availability";
 import { useHistory } from "@/lib/skin/history";
-import { inciPriorities, inciSourceUrl, rankInciProducts, SKIN_TYPES } from "@/lib/skin/inci";
+import { inciSourceUrl, rankInciProducts, SKIN_TYPES } from "@/lib/skin/inci";
 import { inciCatalogueKey, readInciCatalogue } from "@/lib/skin/inci-catalogue";
-import { personalScanSignals } from "@/lib/skin/scan-report";
+import { reportPriorities } from "@/lib/skin/scan-report";
 import { SIGNALS } from "@/lib/skin/signals";
 
 export const Route = createFileRoute("/recommendations")({
@@ -42,8 +43,10 @@ function RecommendationsPage() {
     enabled: cloudConfigured,
   });
   const scan = scanId ? scans.find(({ id }) => id === scanId) : scans[0];
-  const priorities = inciPriorities(personalScanSignals(scan?.result), skinType);
-  const matches = rankInciProducts(catalogue.data ?? [], priorities, skinType);
+  const estimated = scan?.result.provider === "on-device";
+  const effectiveType = estimated ? readAppearanceEvidence(scan.quality)?.skinType ?? undefined : skinType;
+  const priorities = reportPriorities(scan?.result, effectiveType);
+  const matches = rankInciProducts(catalogue.data ?? [], priorities, effectiveType);
   const hasPriorities = Object.keys(priorities).length > 0;
   const offers = usePartnerOffers(cloudConfigured && matches.length > 0);
 
@@ -62,7 +65,7 @@ function RecommendationsPage() {
           aria-label="Recommendation inputs"
           className="mt-8 grid items-start gap-5 rounded-lg border border-border bg-card p-5 sm:grid-cols-2"
         >
-          <label className="grid gap-2 text-sm font-medium">
+          {estimated ? <p className="text-sm font-medium">Photo-estimated skin type: {effectiveType ?? "Uncertain"}</p> : <label className="grid gap-2 text-sm font-medium">
             Skin type or preference
             <select
               value={skinType ?? ""}
@@ -77,7 +80,7 @@ function RecommendationsPage() {
                 <option key={type}>{type}</option>
               ))}
             </select>
-          </label>
+          </label>}
           <div>
             {scans.length > 0 ? (
               <label className="grid gap-2 text-sm font-medium">
@@ -118,7 +121,7 @@ function RecommendationsPage() {
                 : error && !scan
                   ? "Account scan history is unavailable."
                   : scan
-                    ? scan.result.provider !== "api"
+                    ? !isMeasuredAnalysis(scan.result.provider)
                       ? "This is a demonstration scan. Choose a skin type for ingredient matches."
                       : "Using your selected scan's available signals."
                     : scanId

@@ -1,8 +1,10 @@
+import { readAppearanceEvidence } from "@/lib/skin/appearance-evidence";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, LockKeyhole } from "lucide-react";
+import { ReportPhoto } from "@/components/skin/report-photo";
 import { DownloadScanReport, ScanReportBody } from "@/components/skin/scan-report";
-import { makeScanReport, personalScanSignals } from "@/lib/skin/scan-report";
+import { makeScanReport, personalScanSignals, reportPriorities } from "@/lib/skin/scan-report";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,7 +13,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { formatAmount } from "@/lib/cms/operations/partner-data";
 import { BRAND_MAP, PRODUCTS, matchProducts } from "@/lib/skin/catalog";
 import { inciCatalogueKey, readInciCatalogue } from "@/lib/skin/inci-catalogue";
-import { inciPriorities, rankInciProducts, SKIN_TYPES } from "@/lib/skin/inci";
+import { rankInciProducts, SKIN_TYPES } from "@/lib/skin/inci";
 import { bandLabel, SIGNALS, type SignalKey } from "@/lib/skin/signals";
 
 type Customer = Database["public"]["Functions"]["cms_list_customers"]["Returns"][number];
@@ -166,9 +168,6 @@ function CustomerDetail({
         <Detail label="Email verified">{formatDate(customer.confirmed_at)}</Detail>
         <Detail label="Registered">{formatDate(customer.registered_at)}</Detail>
         <Detail label="Last sign-in">{formatDate(customer.last_sign_in_at)}</Detail>
-        <Detail label="Aggregate scan insights">
-          {customer.insights_consent ? "Opted in" : "Opted out"}
-        </Detail>
         <Detail label="SkinGrad user ID">
           <code className="break-all text-xs">{customer.id}</code>
           <Button
@@ -194,6 +193,7 @@ function CustomerDetail({
           <TabsTrigger value="favourites">Favourites</TabsTrigger>
           <TabsTrigger value="suggestions">Suggested products</TabsTrigger>
           <TabsTrigger value="purchases">Purchases</TabsTrigger>
+          <TabsTrigger value="activity">Activity</TabsTrigger>
         </TabsList>
         <TabsContent value="scans" className={panelClass}>
           <CustomerScans operatorId={operatorId} customerId={customerId} />
@@ -206,6 +206,9 @@ function CustomerDetail({
         </TabsContent>
         <TabsContent value="purchases" className={panelClass}>
           <CustomerPurchases operatorId={operatorId} customerId={customerId} />
+        </TabsContent>
+        <TabsContent value="activity" className={panelClass}>
+          <CustomerActivity operatorId={operatorId} customer={customer} />
         </TabsContent>
       </Tabs>
     </>
@@ -221,6 +224,82 @@ async function fetchScans(customerId: string, page: number) {
   });
   if (error) throw error;
   return data;
+}
+
+function CustomerActivity({ operatorId, customer }: { operatorId: string; customer: Customer }) {
+  const activity = useQuery({
+    queryKey: ["cms-customer-activity", operatorId, customer.id],
+    queryFn: async () => {
+      const [scans, favourites, purchases] = await Promise.all([
+        fetchScans(customer.id, 0),
+        supabase
+          .from("customer_favourites")
+          .select("created_at,source,product_key")
+          .eq("user_id", customer.id)
+          .order("created_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("customer_purchases")
+          .select("id,purchased_at,product_name")
+          .eq("user_id", customer.id)
+          .order("purchased_at", { ascending: false })
+          .limit(20),
+      ]);
+      if (favourites.error) throw favourites.error;
+      if (purchases.error) throw purchases.error;
+      return [
+        ...(customer.registered_at
+          ? [{ id: "registered", date: customer.registered_at, label: "Account registered" }]
+          : []),
+        ...(customer.last_sign_in_at
+          ? [{ id: "signed-in", date: customer.last_sign_in_at, label: "Last sign-in" }]
+          : []),
+        ...scans.map((scan) => ({
+          id: scan.id,
+          date: scan.created_at,
+          label: scan.provider === "simulated" ? "Demonstration scan saved" : "Face scan saved",
+        })),
+        ...favourites.data.map((entry) => ({
+          id: entry.source + entry.product_key,
+          date: entry.created_at,
+          label: "Product added to favourites",
+        })),
+        ...purchases.data.map((purchase) => ({
+          id: purchase.id,
+          date: purchase.purchased_at,
+          label: "Partner purchase · " + purchase.product_name,
+        })),
+      ]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, 25);
+    },
+  });
+  return (
+    <>
+      <h2 className="font-serif text-2xl">Recent account activity</h2>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Based on the account’s saved records. Removed favourites and device-only history do not
+        appear.
+      </p>
+      <LoadState
+        pending={activity.isPending}
+        error={activity.isError}
+        empty={activity.data?.length === 0}
+        emptyMessage="No recorded activity."
+      >
+        <ul className="mt-3 divide-y">
+          {activity.data?.map((entry) => (
+            <li key={entry.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+              <span>{entry.label}</span>
+              <time dateTime={entry.date} className="text-muted-foreground">
+                {formatDate(entry.date)}
+              </time>
+            </li>
+          ))}
+        </ul>
+      </LoadState>
+    </>
+  );
 }
 
 function CustomerScans({ operatorId, customerId }: DetailProps) {
@@ -259,13 +338,23 @@ function CustomerScans({ operatorId, customerId }: DetailProps) {
     queryKey: [...inciCatalogueKey, "published"],
     queryFn: () => readInciCatalogue(true),
   });
+  const photoValue =
+    quality.data && typeof quality.data === "object" && !Array.isArray(quality.data)
+      ? quality.data["photo"]
+      : undefined;
+  const reportPhoto =
+    typeof photoValue === "string" &&
+    photoValue.length <= 500_000 &&
+    /^data:image\/jpeg;base64,/.test(photoValue)
+      ? photoValue
+      : undefined;
   const matchesLoading = preference.isPending || catalogue.isPending;
   const matchesError = preference.isError || catalogue.isError;
   return (
     <>
       <p className="mb-4 text-sm text-muted-foreground">
-        Account scans with their stored scores and signals. Guest scans stay on the device where
-        they were taken.
+        Account scans with stored scores and signals. Photos appear here only when shared by the
+        customer.
       </p>
       <LoadState
         pending={scans.isPending}
@@ -316,7 +405,11 @@ function CustomerScans({ operatorId, customerId }: DetailProps) {
                       </button>
                     </p>
                   )}
+                  {openScan === scan.id && reportPhoto && (
+                    <ReportPhoto photo={reportPhoto} evidence={report.evidence} />
+                  )}
                   <DownloadScanReport
+                    photo={openScan === scan.id ? reportPhoto : undefined}
                     report={report}
                     disabled={
                       matchesLoading || matchesError || quality.isPending || quality.isError
@@ -424,8 +517,23 @@ function CustomerSuggestions({ operatorId, customerId }: DetailProps) {
             signals: readScores(latest.signals),
           }) ?? {})
         : {};
-      const skinType = SKIN_TYPES.find((type) => type === preference.data?.skin_type);
-      const priorities = inciPriorities(scores, skinType);
+      const storedPreference = SKIN_TYPES.find((type) => type === preference.data?.skin_type);
+      const quality =
+        latest?.provider === "on-device"
+          ? await supabase.rpc("cms_scan_report_quality", {
+              customer_id: customerId,
+              scan_id: latest.id,
+            })
+          : null;
+      if (quality?.error) throw quality.error;
+      const skinType =
+        latest?.provider === "on-device"
+          ? (readAppearanceEvidence(quality?.data)?.skinType ?? undefined)
+          : storedPreference;
+      const priorities = reportPriorities(
+        latest ? { provider: latest.provider, signals: scores } : undefined,
+        skinType,
+      );
       const ranks = rankInciProducts(catalogue, priorities, skinType).slice(0, 10);
       const legacy = Object.keys(scores).length
         ? matchProducts(scores)

@@ -16,7 +16,6 @@ import { loadSiteSettings } from "@/lib/cms/data";
 import { EMPTY_SETTINGS, type SiteSettings } from "@/lib/cms/model";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { isCloudConfigured } from "@/integrations/supabase/availability";
@@ -42,7 +41,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    console.error("SkinGrad route error", error);
   }, [error]);
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">

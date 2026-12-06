@@ -102,17 +102,25 @@ function AdminOverview({ userId }: { userId: string }) {
   return (
     <>
       <h1 className="font-serif text-4xl">Admin dashboard</h1>
+      <nav aria-label="Dashboard shortcuts" className="mt-4 flex flex-wrap gap-3 text-sm">
+        <Link to="/admin" search={{section:"pages",page:"/"}} className="underline">Pages</Link>
+        <Link to="/admin" search={{section:"media"}} className="underline">Media library</Link>
+        <Link to="/admin" search={{section:"catalogue"}} className="underline">Ingredient catalogue</Link>
+        <Link to="/admin" search={{section:"users"}} className="underline">Users</Link>
+        <Link to="/admin" search={{section:"partners"}} className="underline">Partners</Link>
+        <Link to="/admin" search={{section:"settings"}} className="underline">Master settings</Link>
+      </nav>
       <DashboardTotals operatorId={userId} />
-      <h2 className="mt-8 font-serif text-2xl">Anonymised insights</h2>
-      <p className="mt-2 text-sm text-muted-foreground">This section shows only scans shared through insights opt-in.</p>
+      <h2 className="mt-8 font-serif text-2xl">Historical insights</h2>
+      <p className="mt-2 text-sm text-muted-foreground">New scans are stored with their accounts. These aggregate scan figures reflect historical opt-in records.</p>
       <dl className="mt-8 grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
         {[["Opted-in scans", insights.length], ["Avg. SkinGrad Score", avg], ["Product interactions", events.length], ["Demo requests", demos.length]].map(([k, v]) => (
-          <div key={k as string} className="bg-card p-5"><dt className="label-mono text-muted-foreground">{k}</dt><dd className="mt-2 font-serif text-4xl">{v}</dd></div>
+          <div key={k as string} className="bg-card p-5"><dt className="label-mono text-muted-foreground"><a className="block hover:underline" href={k === "Demo requests" ? "#demo-requests" : k === "Product interactions" ? "#product-engagement" : "#scan-insights"}>{k}</a></dt><dd className="mt-2 font-serif text-4xl">{v}</dd></div>
         ))}
       </dl>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-2">
-        <section>
+        <section id="scan-insights" className="scroll-mt-28">
           <h2 className="label-mono mb-4 text-muted-foreground">Average signal scores</h2>
           <ul className="space-y-3">
             {SIGNALS.map((s) => (
@@ -135,7 +143,7 @@ function AdminOverview({ userId }: { userId: string }) {
         </section>
       </div>
 
-      <section className="mt-12">
+      <section id="product-engagement" className="mt-12 scroll-mt-28">
         <h2 className="label-mono mb-4 text-muted-foreground">Product engagement</h2>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
@@ -149,7 +157,7 @@ function AdminOverview({ userId }: { userId: string }) {
         </div>
       </section>
 
-      <section className="mt-12">
+      <section id="demo-requests" className="mt-12 scroll-mt-28">
         <h2 className="label-mono mb-4 text-muted-foreground">Latest demo requests</h2>
         {demos.length === 0 ? <p className="text-sm text-muted-foreground">No requests yet.</p> : (
           <ul className="divide-y divide-border border-y border-border">

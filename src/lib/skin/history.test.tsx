@@ -37,10 +37,10 @@ describe("scan history", () => {
     scanStore.remove(scan.id);
   });
 
-  it("saves a guest scan on this device without contacting the cloud", async () => {
+  it("rejects a guest scan without contacting the cloud", async () => {
     isCloudConfigured.mockReturnValue(false);
-    await expect(saveScan(scan, new QueryClient())).resolves.toBe(scan.id);
-    expect(scanStore.get(scan.id)).toEqual(scan);
+    await expect(saveScan(scan, new QueryClient())).rejects.toThrow("registered account");
+    expect(scanStore.get(scan.id)).toBeNull();
     expect(getUser).not.toHaveBeenCalled();
   });
 

@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/skin/ui";
 import { supabase } from "@/integrations/supabase/client";
 import { isCloudConfigured } from "@/integrations/supabase/availability";
-import { lovable } from "@/integrations/lovable/index";
 
 export const Route = createFileRoute("/auth")({
   ...cmsRoute("/auth", "Sign in — SkinGrad", "Sign in or create a SkinGrad account to save your scan history.", "Sign in — SkinGrad", "Save and track your skin scans over time."),
@@ -28,10 +27,10 @@ function AuthPage() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [insights, setInsights] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [magicLink, setMagicLink] = useState(false);
   const [configured] = useState(isCloudConfigured);
 
   const submit = async (e: React.FormEvent) => {
@@ -43,7 +42,7 @@ function AuthPage() {
     if (mode === "signup") {
       const { error } = await supabase.auth.signUp({
         email, password,
-        options: { emailRedirectTo: window.location.origin + "/progress", data: { insights_consent: insights } },
+        options: { emailRedirectTo: window.location.origin + "/progress" },
       });
       setBusy(false);
       if (error) return setErr(error.message);
@@ -56,11 +55,20 @@ function AuthPage() {
     }
   };
 
-  const google = async () => {
-    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/progress" });
-    if (r.error) setErr(r.error.message ?? "Google sign-in failed");
-    else if (!r.redirected) navigate({ to: "/progress" });
-  };
+  async function emailSignInLink() {
+    const address = schema.shape.email.safeParse(email);
+    if (!address.success) { setErr("Enter your account email."); return; }
+    setBusy(true);
+    setErr(null);
+    const { error } = await supabase.auth.signInWithOtp({
+      email: address.data,
+      options: { shouldCreateUser: false, emailRedirectTo: window.location.origin + "/progress" },
+    });
+    setBusy(false);
+    if (error) { setErr("Could not send a sign-in link. Try again or sign in with your password."); return; }
+    setMagicLink(true);
+    setSent(true);
+  }
 
   return (
     <div className="grid min-h-screen place-items-center px-5 py-12">
@@ -76,25 +84,18 @@ function AuthPage() {
           <div className="mt-10 space-y-4" role="status">
             <MailCheck className="size-8 text-primary" />
             <h1 className="font-serif text-4xl"><CmsText field="check-your-email">Check your email</CmsText></h1>
-            <p className="text-muted-foreground"><CmsText field="we-ve-sent-a-confirmation-link">We've sent a confirmation link to</CmsText> {email}<CmsText field="open-it-to-finish-creating-your">. Open it to finish creating your account.</CmsText></p>
+            {magicLink ? <p className="text-muted-foreground">Check your email for your SkinGrad sign-in link.</p> : <p className="text-muted-foreground"><CmsText field="we-ve-sent-a-confirmation-link">We've sent a confirmation link to</CmsText> {email}<CmsText field="open-it-to-finish-creating-your">. Open it to finish creating your account.</CmsText></p>}
           </div>
         ) : (
           <>
             <h1 className="mt-10 font-serif text-4xl">{mode === "signin" ? (copy["welcome-back"] || "Welcome back") : (copy["create-your-account"] || "Create your account")}</h1>
             <p className="mt-2 text-sm text-muted-foreground"><CmsText field="save-scans-and-track-your-skin">Save scans and track your skin over time.</CmsText></p>
-            <Button variant="outline" className="mt-8 w-full" onClick={google}>Continue with Google</Button>
-            <div className="label-mono my-6 text-center text-muted-foreground">or</div>
-            <form onSubmit={submit} className="space-y-4" noValidate>
+            <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
               <div><Label htmlFor="email" className="label-mono mb-2 block text-muted-foreground">Email</Label><Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
               <div><Label htmlFor="password" className="label-mono mb-2 block text-muted-foreground">Password</Label><Input id="password" type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-              {mode === "signup" && (
-                <label className="flex items-start gap-3 rounded-md border border-border p-3 text-sm">
-                  <input type="checkbox" checked={insights} onChange={(e) => setInsights(e.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
-                  <span><span className="font-medium">Help improve recommendations (optional).</span> <span className="text-muted-foreground">Share anonymised scan scores — never your photo, name or email — to improve SkinGrad. You can change this later.</span></span>
-                </label>
-              )}
               {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
               <Button type="submit" variant="scan" className="w-full" disabled={busy}>{busy && <Loader2 className="animate-spin" />}{mode === "signin" ? "Sign in" : "Create account"}</Button>
+              {mode === "signin" && <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={() => void emailSignInLink()}>Email me a sign-in link</Button>}
             </form>
             <p className="mt-6 text-center text-sm text-muted-foreground">
               {mode === "signin" ? "New to SkinGrad?" : "Already have an account?"}{" "}
