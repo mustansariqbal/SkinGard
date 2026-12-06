@@ -10,7 +10,13 @@ function capture(skinType: AppearanceEvidence["skinType"], texture = 70): Analys
     confidence: "low",
     provider: "on-device",
     analyzedAt: "2026-12-06T12:00:00Z",
-    evidence: { version: 1, texture: "Visible texture", tone: "Visible tone", markers: [], skinType },
+    evidence: {
+      version: 1,
+      texture: "Visible texture",
+      tone: "Visible tone",
+      markers: [],
+      skinType,
+    },
   };
 }
 
@@ -20,6 +26,11 @@ describe("combineCaptures", () => {
     const report = combineCaptures([capture(null, 50), capture("Combination", 70), final], final);
 
     expect(report.evidence).toMatchObject({ captures: 3, skinType: "Combination" });
+    expect(report.evidence.photos).toEqual([
+      { skinType: null, texture: 50, tone: 80 },
+      { skinType: "Combination", texture: 70, tone: 80 },
+      { skinType: "Combination", texture: 90, tone: 80 },
+    ]);
     expect(report.signals.texture).toBe(70);
     expect(report.photo).toBe("final preview");
   });
@@ -28,7 +39,9 @@ describe("combineCaptures", () => {
     const oily = capture("Oily");
     const combination = capture("Combination");
 
-    expect(combineCaptures([oily, oily, combination], combination).evidence.skinType).toBeNull();
+    const report = combineCaptures([oily, oily, combination], combination);
+    expect(report.evidence.skinType).toBeNull();
+    expect(report.evidence.skinTypeReason).toMatch(/different sheen patterns/);
     expect(() => combineCaptures([oily, oily, oily, oily], oily)).toThrow();
   });
 });

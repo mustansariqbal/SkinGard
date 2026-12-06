@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { specialCaptureModes, type ScanReport } from "./scan-report";
+import { describeCaptureEvidence } from "./appearance-evidence";
 
 const width = 595.28;
 const height = 841.89;
@@ -166,6 +167,12 @@ export async function createScanReportPdf(report: ScanReport, photo?: string): P
       (report.skinType ?? (report.onDevice ? "Uncertain" : "Not set")),
   );
   if (report.evidence?.skinTypeReason) line(report.evidence.skinTypeReason, { color: muted });
+  const photos = report.evidence?.photos ?? [];
+  if (photos.length > 1) {
+    for (const [index, photo] of photos.entries()) {
+      line(describeCaptureEvidence(photo, index), { color: muted });
+    }
+  }
   line(report.productBasis, { color: muted });
   if (!report.products.length) line("No ingredient matches are available for these inputs.");
   for (const { product, reasons, fragrance } of report.products) {

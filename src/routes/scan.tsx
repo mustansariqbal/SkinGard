@@ -43,7 +43,7 @@ export const Route = createFileRoute("/scan")({
 });
 
 type Step = "consent" | "method" | "camera" | "review" | "analyzing" | "error";
-type ErrKind = "denied" | "unsupported" | "upload" | "analysis";
+type ErrKind = "denied" | "unsupported" | "upload" | "analysis" | "duplicate";
 
 const STAGES = [
   "Confirming image quality",
@@ -147,6 +147,10 @@ function ScanPage() {
         const result = await analysisProvider.analyze({ imageDataUrl: image, quality });
         if (!isMeasuredAnalysis(result.provider) || !result.photo || !result.evidence) {
           throw new Error("Could not verify a facial analysis.");
+        }
+        if (captures.current.some((capture) => capture.photo === result.photo)) {
+          fail("duplicate");
+          return;
         }
         captures.current = [...captures.current, result];
         const combined = combineCaptures(captures.current, result);
@@ -770,6 +774,11 @@ function ErrorState({ kind, onRetry }: { kind: ErrKind; onRetry: () => void }) {
       icon: AlertTriangle,
       t: "Could not complete the scan",
       d: "Your scan may not have saved. Return to the photo review and try again.",
+    },
+    duplicate: {
+      icon: ImageUp,
+      t: "Take a new photo",
+      d: "This photo was already counted in this scan. Take a separate photo or select a different one.",
     },
   }[kind];
   return (

@@ -10,7 +10,7 @@ import { PartnerProducts } from "@/components/skin/partner-products";
 import { RoutineBuilder } from "@/components/skin/routine-builder";
 import { ProductImage } from "@/components/skin/ui";
 import { BRAND_MAP, INGREDIENTS, INGREDIENT_MAP, matchProducts, type Category, type Product, type SkinPref } from "@/lib/skin/catalog";
-import { SIGNALS } from "@/lib/skin/signals";
+import { SIGNALS, type SignalKey } from "@/lib/skin/signals";
 import { useHistory, logProductEvent } from "@/lib/skin/history";
 import { useProductFavourites } from "@/lib/skin/account-products";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,9 @@ export const Route = createFileRoute("/products")({
 
 const CATS: Category[] = ["Cleanser", "Toner", "Serum", "Moisturiser", "Sunscreen", "Eye care"];
 const PREFS: SkinPref[] = ["Dry", "Oily", "Combination", "Sensitive", "Normal"];
+const supportedConcerns = SIGNALS.filter(({ key }) =>
+  INGREDIENTS.some(({ supports }) => supports.includes(key)),
+);
 
 function ProductsPage() {
   const { scans, userId, authLoading } = useHistory();
@@ -31,6 +34,7 @@ function ProductsPage() {
   const [cat, setCat] = useState<Category | "">("");
   const [pref, setPref] = useState<SkinPref | "">("");
   const [ing, setIng] = useState("");
+  const [concern, setConcern] = useState<SignalKey | "">("");
   const [maxPrice, setMaxPrice] = useState(60);
   const [ff, setFf] = useState(false);
   const [vegan, setVegan] = useState(false);
@@ -42,16 +46,17 @@ function ProductsPage() {
   const list = useMemo(() => {
     return matchProducts(latest?.result.signals ?? null).filter(({ product: p }) =>
       (routine === "all" || p.routine === routine || p.routine === "both") &&
+      (!concern || p.ingredients.some((id) => INGREDIENT_MAP[id]?.supports.includes(concern))) &&
       (!cat || p.category === cat) && (!pref || p.prefs.includes(pref)) && (!ing || p.ingredients.includes(ing)) &&
       p.price <= maxPrice && (!ff || p.fragranceFree) && (!vegan || p.vegan) && (!cf || p.crueltyFree) && (!savedOnly || saved.includes(p.id)),
     );
-  }, [latest, routine, cat, pref, ing, maxPrice, ff, vegan, cf, savedOnly, saved]);
+  }, [latest, routine, cat, pref, ing, concern, maxPrice, ff, vegan, cf, savedOnly, saved]);
 
   const toggleCompare = (id: string) => {
     setCompare((c) => (c.includes(id) ? c.filter((x) => x !== id) : c.length >= 3 ? c : [...c, id]));
     logProductEvent(id, "compare");
   };
-  const clear = () => { setCat(""); setPref(""); setIng(""); setMaxPrice(60); setFf(false); setVegan(false); setCf(false); setSavedOnly(false); setRoutine("all"); };
+  const clear = () => { setCat(""); setPref(""); setIng(""); setConcern(""); setMaxPrice(60); setFf(false); setVegan(false); setCf(false); setSavedOnly(false); setRoutine("all"); };
 
   return (
     <div className="min-h-screen">
@@ -90,6 +95,13 @@ function ProductsPage() {
             <Sel label="Product type" value={cat} onChange={(v) => setCat(v as Category)} options={CATS} />
             <Sel label="Skin preference" value={pref} onChange={(v) => setPref(v as SkinPref)} options={PREFS} />
             <Sel label="Ingredient" value={ing} onChange={setIng} options={INGREDIENTS.map((i) => i.id)} labels={Object.fromEntries(INGREDIENTS.map((i) => [i.id, i.name]))} />
+            <Sel
+              label="Skin concern"
+              value={concern}
+              onChange={(value) => setConcern(supportedConcerns.find(({ key }) => key === value)?.key ?? "")}
+              options={supportedConcerns.map(({ key }) => key)}
+              labels={Object.fromEntries(supportedConcerns.map(({ key, label }) => [key, label]))}
+            />
             <div>
               <label htmlFor="price" className="label-mono mb-2 block text-muted-foreground">Max price · £{maxPrice}</label>
               <input id="price" type="range" min={10} max={60} value={maxPrice} onChange={(e) => setMaxPrice(+e.target.value)} className="w-full accent-[var(--primary)]" />

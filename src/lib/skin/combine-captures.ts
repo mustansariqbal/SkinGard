@@ -9,12 +9,18 @@ export function combineCaptures(captures: readonly AnalysisResult[], reference: 
   }
   const votes = captures.map(({ evidence }) => evidence?.skinType ?? null);
   const clear = votes.filter((vote) => vote !== null);
+  const conflicting = new Set(clear).size > 1;
   const agreed =
     clear[0] &&
     clear.length >= Math.min(2, captures.length) &&
     clear.every((vote) => vote === clear[0])
       ? clear[0]
       : null;
+  const photos = captures.flatMap(({ evidence, signals }) =>
+    signals.texture === undefined || signals.tone === undefined
+      ? []
+      : [{ skinType: evidence?.skinType ?? null, texture: signals.texture, tone: signals.tone }],
+  );
   const signals: AnalysisResult["signals"] = {};
   for (const key of ["texture", "tone"] as const) {
     const values = captures.flatMap(({ signals }) =>
@@ -34,10 +40,13 @@ export function combineCaptures(captures: readonly AnalysisResult[], reference: 
         ? reference.evidence.skinTypeReason
         : agreed
           ? `${clear.length} of ${captures.length} photos showed a consistent ${agreed.toLowerCase()}-looking sheen pattern.`
-          : `The ${captures.length} photos did not consistently show a reliable type. Visible texture and tone can still guide suggestions.`,
+          : conflicting
+            ? "Photos showed different sheen patterns. They need to agree before SkinGrad can estimate a skin type."
+            : `Only ${clear.length} of ${captures.length} photos showed a clear sheen pattern. At least two need to agree before SkinGrad can estimate a skin type.`,
     texture: reference.evidence.texture + countNote,
     tone: reference.evidence.tone + countNote,
     captures: captures.length,
+    photos: photos.length === captures.length ? photos : undefined,
   };
   return { ...reference, signals, evidence, overall: computeOverall(signals) };
 }

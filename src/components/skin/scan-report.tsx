@@ -3,6 +3,7 @@ import { Download, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SignalBar } from "@/components/skin/ui";
 import { inciSourceUrl } from "@/lib/skin/inci";
+import { describeCaptureEvidence } from "@/lib/skin/appearance-evidence";
 import type { ScanReport } from "@/lib/skin/scan-report";
 
 export function ScanReportBody({
@@ -60,6 +61,14 @@ export function ScanReportBody({
         <h3 className="font-serif text-2xl">Suggested products</h3>
         <p className="mt-2 text-sm">{report.onDevice ? "Photo-estimated skin type" : "Selected skin type"}: {report.skinType ?? (report.onDevice ? "Uncertain" : "Not set")}</p>
         {report.evidence?.skinTypeReason && <p className="mt-1 text-sm text-muted-foreground">{report.evidence.skinTypeReason}</p>}
+        {!!report.evidence?.photos?.length && report.evidence.photos.length > 1 && (
+          <ul aria-label="Evidence from each photo" className="my-3 space-y-1 text-sm text-muted-foreground">
+            {report.evidence.photos.map((photo, index) => {
+              const description = describeCaptureEvidence(photo, index);
+              return <li key={description}>{description}</li>;
+            })}
+          </ul>
+        )}
         <p className="mt-1 text-sm text-muted-foreground">{report.productBasis}</p>
         {matchesLoading && (
           <p role="status" className="mt-3 text-sm">

@@ -171,7 +171,7 @@ function ResultsPage() {
             Capture views
           </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(160px,256px)_1fr]">
-            {scan.thumbnail && <ReportPhoto photo={scan.thumbnail} evidence={report.evidence} />}
+            {scan.thumbnail && <ReportPhoto photo={scan.thumbnail} evidence={report.evidence} interactive />}
             <div className="rounded-lg border bg-card p-4">
               <p className="text-sm text-muted-foreground">
                 {report.evidence
