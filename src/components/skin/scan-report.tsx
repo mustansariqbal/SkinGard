@@ -19,17 +19,22 @@ export function ScanReportBody({
       <section>
         <h3 className="font-serif text-2xl">Skin signal breakdown</h3>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          {report.signals.map(({ key, label, score, grade, explanation }) => (
-            <li key={key} className="rounded-lg border p-3">
-              <details>
-                <summary className="cursor-pointer text-sm font-medium">
+          {report.signals.map(
+            ({ key, label, score, grade, explanation, supportiveIngredients }) => (
+              <li key={key} className="rounded-lg border p-3">
+                <p className="text-sm font-medium">
                   {label} · {score === undefined ? grade : `${score}/100 · ${grade}`}
-                </summary>
+                </p>
+                {score !== undefined && <SignalBar value={score} className="mt-2" />}
                 <p className="mt-2 text-sm text-muted-foreground">{explanation}</p>
-              </details>
-              {score !== undefined && <SignalBar value={score} className="mt-2" />}
-            </li>
-          ))}
+                {supportiveIngredients.length > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    <strong>Ingredient families</strong> · {supportiveIngredients.join(", ")}
+                  </p>
+                )}
+              </li>
+            ),
+          )}
         </ul>
       </section>
       <section>
@@ -109,9 +114,11 @@ export function ScanReportBody({
 export function DownloadScanReport({
   report,
   disabled,
+  photo,
 }: {
   report: ScanReport;
   disabled?: boolean;
+  photo?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -120,7 +127,7 @@ export function DownloadScanReport({
     setError(false);
     try {
       const { createScanReportPdf } = await import("@/lib/skin/scan-report-pdf");
-      const bytes = await createScanReportPdf(report);
+      const bytes = await createScanReportPdf(report, photo);
       const url = URL.createObjectURL(
         new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
       );

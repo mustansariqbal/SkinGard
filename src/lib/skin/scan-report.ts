@@ -1,7 +1,7 @@
 import type { SkinPref } from "./catalog";
 import { inciPriorities, rankInciProducts, type InciProduct } from "./inci";
 import { z } from "zod";
-import { SIGNALS, bandLabel, type SignalKey } from "./signals";
+import { SIGNALS, band, bandLabel, type SignalKey } from "./signals";
 
 export type ScanReportInput = {
   id: string;
@@ -51,7 +51,7 @@ export function makeScanReport(
   catalogue: readonly InciProduct[],
 ) {
   const sample = scan.provider !== "api";
-  const signals = SIGNALS.map(({ key, label, explanation }) => {
+  const signals = SIGNALS.map(({ key, label, observations, ingredientFamilies }) => {
     const value = scan.signals?.[key];
     const score =
       typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100
@@ -60,7 +60,13 @@ export function makeScanReport(
     return {
       key,
       label,
-      explanation,
+      explanation:
+        score === undefined
+          ? "This scan does not contain a score for this signal."
+          : sample
+            ? `Example: ${observations[band(score)]}`
+            : `${bandLabel(score)} based on the recorded score. No observation was supplied by the analysis provider.`,
+      supportiveIngredients: score === undefined ? [] : ingredientFamilies,
       score,
       grade: score === undefined ? "Unmeasured" : bandLabel(score),
     };
@@ -74,6 +80,9 @@ export function makeScanReport(
   return {
     ...scan,
     sample,
+    overallExplanation: sample
+      ? "This score combines the example signal grades."
+      : "This score combines the available graded signals.",
     signals,
     products,
     skinType,

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SitePageEditor, SiteSettingsEditor } from "@/components/cms/site-cms";
+import { DashboardTotals } from "@/components/cms/dashboard-totals";
 import { CustomerAccounts } from "@/components/cms/customer-accounts";
 import { PartnerInventory } from "@/components/cms/partner-inventory";
 import { MediaLibrary } from "@/components/cms/media-library";
@@ -101,7 +102,9 @@ function AdminOverview({ userId }: { userId: string }) {
   return (
     <>
       <h1 className="font-serif text-4xl">Admin dashboard</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Aggregated from anonymised, opted-in scan insights. No photos or personal details are stored here.</p>
+      <DashboardTotals operatorId={userId} />
+      <h2 className="mt-8 font-serif text-2xl">Anonymised insights</h2>
+      <p className="mt-2 text-sm text-muted-foreground">This section shows only scans shared through insights opt-in.</p>
       <dl className="mt-8 grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
         {[["Opted-in scans", insights.length], ["Avg. SkinGrad Score", avg], ["Product interactions", events.length], ["Demo requests", demos.length]].map(([k, v]) => (
           <div key={k as string} className="bg-card p-5"><dt className="label-mono text-muted-foreground">{k}</dt><dd className="mt-2 font-serif text-4xl">{v}</dd></div>

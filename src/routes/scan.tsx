@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Corners, Disclaimer, Logo, SignalBar } from "@/components/skin/ui";
 import { assessQuality, type CheckStatus, type QualityReport } from "@/lib/skin/quality";
 import { getAnalysisProvider } from "@/lib/skin/analysis";
+import { useAuth } from "@/hooks/use-auth";
 import { makeThumbnail } from "@/lib/skin/store";
 import { saveScan } from "@/lib/skin/history";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,9 @@ const STAGES = ["Confirming image quality", "Preparing illustrative spectral vie
 function ScanPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user, loading: authLoading } = useAuth();
+  const uploadId = useRef<string | null>(null);
+  const scanOwner = useRef<string | null>(null);
   const [step, setStep] = useState<Step>("consent");
   const [consent, setConsent] = useState(false);
   const [image, setImage] = useState<string | null>(null);
@@ -39,6 +43,8 @@ function ScanPage() {
   const fail = useCallback((k: ErrKind) => { setErr(k); setStep("error"); }, []);
 
   const review = async (dataUrl: string) => {
+    uploadId.current = crypto.randomUUID();
+    scanOwner.current = user?.id ?? null;
     setImage(dataUrl);
     setStep("review");
     setChecking(true);
@@ -78,7 +84,8 @@ function ScanPage() {
   };
 
   const analyze = async () => {
-    if (!image || !quality || quality.blocking) return;
+    if (!image || !quality || quality.blocking || !uploadId.current || authLoading) return;
+    const scanId = uploadId.current;
     setStep("analyzing");
     setStage(0);
     const timer = setInterval(() => setStage((s) => Math.min(STAGES.length - 1, s + 1)), 550);
@@ -89,8 +96,9 @@ function ScanPage() {
       ]);
       const thumbnail = await makeThumbnail(image);
       const id = await saveScan(
-        { id: crypto.randomUUID(), createdAt: result.analyzedAt, thumbnail, result, quality },
+        { id: scanId, createdAt: result.analyzedAt, thumbnail, result, quality },
         queryClient,
+        scanOwner.current,
       );
       clearInterval(timer);
       navigate({ to: "/results/$id", params: { id } });
@@ -131,7 +139,7 @@ function ScanPage() {
             </label>
             <Disclaimer />
             <CmsSections />
-            <Button variant="scan" size="lg" disabled={!consent} onClick={() => setStep("method")}>Continue</Button>
+            <Button variant="scan" size="lg" disabled={!consent || authLoading} onClick={() => setStep("method")}>Continue</Button>
           </section>
         )}
 
@@ -178,7 +186,7 @@ function ScanPage() {
                   </ul>
                   <div className="flex flex-wrap gap-3">
                     <Button variant="outline" onClick={reset}><RefreshCw /> Retake</Button>
-                    <Button variant="scan" onClick={analyze} disabled={!!quality.blocking}>Open demo report</Button>
+                    <Button variant="scan" onClick={analyze} disabled={!!quality.blocking || authLoading}>Open demo report</Button>
                   </div>
                 </>
               )}
@@ -207,7 +215,7 @@ function ScanPage() {
           </section>
         )}
 
-        {step === "error" && err && <ErrorState kind={err} onRetry={reset} />}
+        {step === "error" && err && <ErrorState kind={err} onRetry={err === "analysis" ? () => setStep("review") : reset} />}
       </main>
     </div>
   );
@@ -331,6 +339,7 @@ function QualityBanner({ q }: { q: QualityReport }) {
   if (q.blocking === "blurred") return <Banner icon={RefreshCw} tone="fail" t="Your photo looks blurred" d="Hold steady and retake for a clearer image." />;
   if (q.blocking === "low-resolution") return <Banner icon={ImageUp} tone="fail" t="Image resolution is too low" d="Use a photo at least 480 pixels wide and 480 pixels tall." />;
   if (q.blocking === "overexposed") return <Banner icon={Sun} tone="fail" t="Image is overexposed" d="Use soft light and retake the photo." />;
+  if (q.blocking === "angle") return <Banner icon={ScanFace} tone="fail" t="Retake facing the camera" d="Look straight ahead and keep your head level." />;
   if (q.blocking === "framing") return <Banner icon={ScanFace} tone="fail" t="Centre your face" d="Move closer and keep your entire face inside the guide." />;
   if (q.blocking === "no-face") return <Banner icon={CircleHelp} tone="fail" t="No face detected" d="Make sure your whole face is visible and centred, then retake." />;
   if (q.blocking === "multiple-faces") return <Banner icon={Users} tone="fail" t="More than one face" d="Please scan one person at a time." />;
@@ -349,7 +358,7 @@ function Banner({ icon: I, tone, t, d }: { icon: typeof Check; tone: "pass" | "w
 }
 
 function QRow({ label, status, note }: { label: string; status: CheckStatus; note: string }) {
-  const map = { pass: ["GOOD", "text-signal"], warn: ["FAIR", "text-warn"], fail: ["RETAKE", "text-destructive"], unverified: ["DEMO", "text-muted-foreground"] } as const;
+  const map = { pass: ["GOOD", "text-signal"], warn: ["FAIR", "text-warn"], fail: ["RETAKE", "text-destructive"], unverified: ["UNVERIFIED", "text-muted-foreground"] } as const;
   return (
     <li className="flex items-start justify-between gap-4 py-3">
       <div><div className="text-sm">{label}</div><div className="text-xs text-muted-foreground">{note}</div></div>
@@ -363,7 +372,7 @@ function ErrorState({ kind, onRetry }: { kind: ErrKind; onRetry: () => void }) {
     denied: { icon: CameraOff, t: "Camera access is off", d: "Allow camera access in your browser settings, or upload a photo instead." },
     unsupported: { icon: CameraOff, t: "Camera not available", d: "This device or browser doesn't support the live camera. You can upload a photo instead." },
     upload: { icon: ImageUp, t: "We couldn't use that file", d: "Please upload a JPG, PNG or WebP image under 15 MB." },
-    analysis: { icon: AlertTriangle, t: "Analysis unavailable", d: "Something went wrong while analysing your photo. Please try again in a moment." },
+    analysis: { icon: AlertTriangle, t: "Could not complete the scan", d: "Your scan may not have saved. Return to the photo review and try again." },
   }[kind];
   return (
     <section className="animate-rise mx-auto max-w-md space-y-6 py-10 text-center" role="alert">

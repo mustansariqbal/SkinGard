@@ -88,12 +88,17 @@ function ResultsPage() {
               {report.sample ? "Demonstration scan report" : "Your skin scan report"}
             </h1>
             <p className="mt-3 text-muted-foreground">{report.assessment}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{report.overallExplanation}</p>
             <p className="mt-2 text-sm text-muted-foreground">
               {report.dateLabel} ·{" "}
               {report.sample ? "Sample scores" : `Assessment confidence: ${report.confidence}`}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <DownloadScanReport report={report} disabled={matchesLoading || matchesError} />
+              <DownloadScanReport
+                report={report}
+                photo={scan.thumbnail || undefined}
+                disabled={matchesLoading || matchesError}
+              />
               <Button asChild variant="scan">
                 <Link to="/recommendations" search={{ scan: id }}>
                   Explore ingredients <ArrowRight />

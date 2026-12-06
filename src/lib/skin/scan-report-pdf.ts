@@ -9,7 +9,7 @@ const ink = rgb(0.12, 0.19, 0.17);
 const muted = rgb(0.29, 0.36, 0.34);
 const green = rgb(0.04, 0.37, 0.29);
 
-export async function createScanReportPdf(report: ScanReport): Promise<Uint8Array> {
+export async function createScanReportPdf(report: ScanReport, photo?: string): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle("SkinGrad scan report");
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
@@ -89,9 +89,22 @@ export async function createScanReportPdf(report: ScanReport): Promise<Uint8Arra
     `${report.overall}/100 - ${report.sample ? "Example score" : "Assessment confidence: " + report.confidence}`,
     { heading: true },
   );
+  line(report.overallExplanation, { color: muted });
+  if (photo && photo.length <= 500_000 && /^data:image\/jpeg;base64,/i.test(photo)) {
+    try {
+      const preview = await pdf.embedJpg(photo);
+      const image = preview.scaleToFit(108, 108);
+      heading("Standard-light photo");
+      page.drawImage(preview, { x: margin, y: y - image.height + 6, ...image });
+      y -= image.height;
+    } catch {
+      line("The saved photo preview could not be included.", { color: muted });
+    }
+  }
   heading("Skin signal breakdown");
   const scoreTrackWidth = 68;
   for (const signal of report.signals) {
+    if (y < margin + 78) y = margin;
     line(
       `${signal.label}: ${signal.score === undefined ? signal.grade : `${signal.score}/100 - ${signal.grade}`}`,
     );
@@ -113,6 +126,14 @@ export async function createScanReportPdf(report: ScanReport): Promise<Uint8Arra
           color: green,
         });
     }
+    line(signal.explanation, { size: 10, color: muted });
+    if (signal.supportiveIngredients.length > 0) {
+      line(`Ingredient families: ${signal.supportiveIngredients.join(", ")}`, {
+        size: 9,
+        color: green,
+      });
+    }
+    y -= 5;
   }
   heading("Capture quality");
   if (!report.checks.length) line("Capture checks unavailable for this report.", { color: muted });

@@ -1,3 +1,5 @@
+import { assessFaceAngle, assessFacePosition, faceBounds, type FaceBounds } from "./face-capture";
+
 export type CheckStatus = "pass" | "warn" | "fail" | "unverified";
 
 export interface QualityReport {
@@ -14,12 +16,9 @@ export interface QualityReport {
     | "overexposed"
     | "blurred"
     | "low-resolution"
-    | "framing";
+    | "framing"
+    | "angle";
 }
-
-type FaceDetectorCtor = new (opts?: object) => {
-  detect: (src: CanvasImageSource) => Promise<{ boundingBox: DOMRectReadOnly }[]>;
-};
 
 function loadImage(src: string) {
   return new Promise<HTMLImageElement>((res, rej) => {
@@ -30,49 +29,43 @@ function loadImage(src: string) {
   });
 }
 
-/**
- * Real brightness and sharpness checks from pixels. Face position uses the
- * browser FaceDetector when available; otherwise it is reported as unverified
- * (ready for a computer-vision API).
- */
+/** Checks the submitted photo locally. Only check summaries are used in reports. */
 export async function assessQuality(dataUrl: string): Promise<QualityReport> {
   const img = await loadImage(dataUrl);
   let faces: number | null = null;
-  let framingPoor = false;
-  let crop = { x: 0, y: 0, width: img.width, height: img.height };
-  const FD = (globalThis as unknown as { FaceDetector?: FaceDetectorCtor }).FaceDetector;
-  if (FD) {
+  let bounds: FaceBounds | undefined;
+  let angle = assessFaceAngle(undefined);
+  const minimumResolution = Math.min(img.width, img.height) >= 480;
+
+  if (minimumResolution) {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      const found = await new FD({ fastMode: true }).detect(img);
-      faces = found.length;
-      if (found.length === 1) {
-        const { x, y, width, height } = found[0].boundingBox;
-        const clipped =
-          x < -img.width * 0.02 ||
-          y < -img.height * 0.02 ||
-          x + width > img.width * 1.02 ||
-          y + height > img.height * 1.02;
-        framingPoor =
-          clipped ||
-          width < img.width * 0.22 ||
-          height < img.height * 0.28 ||
-          Math.abs((x + width / 2) / img.width - 0.5) > 0.2 ||
-          Math.abs((y + height / 2) / img.height - 0.5) > 0.23;
-        if (!framingPoor) {
-          const left = Math.max(0, x);
-          const top = Math.max(0, y);
-          crop = {
-            x: left,
-            y: top,
-            width: Math.min(img.width, x + width) - left,
-            height: Math.min(img.height, y + height) - top,
-          };
-        }
+      const result = await Promise.race([
+        import("./face-landmarker").then(({ detectFaceLandmarks }) => detectFaceLandmarks(img)),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(
+            () => reject(new Error("Timed out loading the face checker")),
+            25_000,
+          );
+        }),
+      ]);
+      faces = result.faceLandmarks.length;
+      if (faces === 1) {
+        bounds = faceBounds(result.faceLandmarks[0], img.width, img.height);
+        if (bounds) angle = assessFaceAngle(result.facialTransformationMatrixes[0]);
       }
     } catch {
-      faces = null;
+      // A missing model or unsupported runtime must never be recorded as a passed check.
+    } finally {
+      clearTimeout(timeout);
     }
   }
+
+  const position = assessFacePosition(faces, bounds, img.width, img.height);
+  const crop =
+    position.status === "pass" && bounds
+      ? bounds
+      : { x: 0, y: 0, width: img.width, height: img.height };
   const scale = Math.min(1, 320 / Math.max(crop.width, crop.height));
   const w = Math.max(1, Math.round(crop.width * scale));
   const h = Math.max(1, Math.round(crop.height * scale));
@@ -127,49 +120,32 @@ export async function assessQuality(dataUrl: string): Promise<QualityReport> {
         ? { status: "warn" as const, note: "Slightly soft focus." }
         : { status: "pass" as const, note: "Sharp and in focus." };
 
-  const position =
-    faces === null
-      ? {
-          status: "unverified" as const,
-          note: "Automatic face detection is unavailable in this browser.",
-          faces,
-        }
-      : faces === 0
-        ? { status: "fail" as const, note: "No face detected.", faces }
-        : faces > 1
-          ? { status: "fail" as const, note: "More than one face detected.", faces }
-          : framingPoor
-            ? { status: "fail" as const, note: "Move closer and centre your full face.", faces }
-            : { status: "pass" as const, note: "One face detected near the centre.", faces };
-
-  const blocking: QualityReport["blocking"] =
-    Math.min(img.width, img.height) < 480
-      ? "low-resolution"
-      : faces === 0
-        ? "no-face"
-        : faces !== null && faces > 1
-          ? "multiple-faces"
-          : framingPoor
-            ? "framing"
-            : lighting.status === "fail"
-              ? clipped / lum.length > 0.55
-                ? "overexposed"
-                : "too-dark"
-              : focus.status === "fail"
-                ? "blurred"
+  const blocking: QualityReport["blocking"] = !minimumResolution
+    ? "low-resolution"
+    : faces === 0
+      ? "no-face"
+      : faces !== null && faces > 1
+        ? "multiple-faces"
+        : position.status === "fail"
+          ? "framing"
+          : lighting.status === "fail"
+            ? clipped / lum.length > 0.55
+              ? "overexposed"
+              : "too-dark"
+            : focus.status === "fail"
+              ? "blurred"
+              : angle.status === "fail"
+                ? "angle"
                 : null;
 
-  // A frontal angle cannot be verified from a bounding box alone.
-  const overall = blocking ? "poor" : "fair";
+  const passed = [lighting, focus, position, angle].every(({ status }) => status === "pass");
+  const overall = blocking ? "poor" : passed ? "good" : "fair";
 
   return {
     lighting: { ...lighting, value: Math.round((brightness / 255) * 100) },
     focus: { ...focus, value: Math.min(100, Math.round(sharp * 7)) },
     position,
-    angle: {
-      status: "unverified",
-      note: "Angle is unverified. Look straight ahead and keep the camera at eye level.",
-    },
+    angle,
     overall,
     blocking,
   };

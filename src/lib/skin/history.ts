@@ -2,7 +2,8 @@
  * Scan history: signed-in users are stored in Lovable Cloud; guests keep scans
  * on this device only. Anonymised insights are written only with opt-in consent.
  */
-import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { isCloudConfigured } from "@/integrations/supabase/availability";
 import type { Json } from "@/integrations/supabase/types";
@@ -37,16 +38,20 @@ function fromRow(r: Row): StoredScan {
   };
 }
 
-export async function saveScan(scan: StoredScan, queryClient: QueryClient): Promise<string> {
-  const user = isCloudConfigured() ? (await supabase.auth.getUser()).data.user : null;
-  if (!user) {
-    scanStore.add(scan);
-    return scan.id;
-  }
+async function signedInUserId() {
+  if (!isCloudConfigured()) return undefined;
+  const { data, error } = await supabase.auth.getUser();
+  if (error && !isAuthSessionMissingError(error)) throw new Error("Could not verify your sign-in.");
+  return data.user?.id;
+}
+
+async function insertAccountScan(scan: StoredScan, userId: string) {
   const { data, error } = await supabase
     .from("scans")
     .insert({
-      user_id: user.id,
+      id: scan.id,
+      user_id: userId,
+      created_at: scan.createdAt,
       overall: scan.result.overall,
       signals: scan.result.signals as unknown as NonNullable<Json>,
       confidence: scan.result.confidence,
@@ -56,15 +61,61 @@ export async function saveScan(scan: StoredScan, queryClient: QueryClient): Prom
     })
     .select("id")
     .single();
-  if (error || !data) {
+  if (!error && data) return { id: data.id, inserted: true };
+  if (error?.code === "23505") {
+    const { data: existing } = await supabase
+      .from("scans")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("id", scan.id)
+      .maybeSingle();
+    if (existing) return { id: existing.id, inserted: false };
+  }
+  throw new Error("Could not confirm the scan was saved to your account.");
+}
+
+export async function saveScan(
+  scan: StoredScan,
+  queryClient: QueryClient,
+  expectedUserId?: string | null,
+): Promise<string> {
+  const userId = await signedInUserId();
+  if (expectedUserId !== undefined && (userId ?? null) !== expectedUserId) {
+    throw new Error("Your sign-in changed. Sign in again before saving the scan.");
+  }
+  if (!userId) {
     scanStore.add(scan);
     return scan.id;
   }
-  await queryClient.invalidateQueries({ queryKey: ["scans", user.id] });
-  if (scan.result.provider === "api") void recordOptedInInsight(user.id, scan).catch(() => {
-    // Optional sharing must not turn a saved scan into a failed scan.
+  const { id, inserted } = await insertAccountScan(scan, userId);
+  await queryClient.invalidateQueries({ queryKey: ["scans", userId] });
+  if (inserted && scan.result.provider === "api")
+    void recordOptedInInsight(userId, scan).catch(() => {
+      // Optional sharing must not turn a saved scan into a failed scan.
+    });
+  return id;
+}
+
+export function useMoveDeviceScans() {
+  const { user } = useAuth();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      if (!user || (await signedInUserId()) !== user.id)
+        throw new Error("Sign in again to move scans.");
+      let moved = 0;
+      try {
+        for (const scan of scanStore.list()) {
+          await insertAccountScan(scan, user.id);
+          scanStore.remove(scan.id);
+          moved++;
+        }
+        return moved;
+      } finally {
+        await client.invalidateQueries({ queryKey: ["scans", user.id] });
+      }
+    },
   });
-  return data.id;
 }
 
 async function recordOptedInInsight(userId: string, scan: StoredScan) {
@@ -87,18 +138,28 @@ export function useHistory() {
     queryKey: ["scans", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("scans")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data as Row[]).map(fromRow);
+      const scans: Row[] = [];
+      const batchSize = 100;
+      for (let offset = 0; ; offset += batchSize) {
+        const { data, error } = await supabase
+          .from("scans")
+          .select("*")
+          .eq("user_id", user!.id)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(offset, offset + batchSize - 1);
+        if (error) throw error;
+        scans.push(...data);
+        if (data.length < batchSize) return scans.map(fromRow);
+      }
     },
   });
-  const cloud = q.data ?? [];
-  const all = [...cloud, ...local].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const all = (loading ? [] : user ? (q.data ?? []) : local)
+    .slice()
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return {
     scans: all,
+    deviceScanCount: local.length,
     loading: loading || (!!user && q.isLoading),
     refreshing: q.isFetching,
     error: q.isError,
@@ -110,8 +171,9 @@ export function useHistory() {
 
 export function useDeleteScan() {
   const qc = useQueryClient();
+  const { user, loading } = useAuth();
   return async (id: string) => {
-    if (scanStore.get(id)) {
+    if (!loading && !user && scanStore.get(id)) {
       scanStore.remove(id);
       return;
     }

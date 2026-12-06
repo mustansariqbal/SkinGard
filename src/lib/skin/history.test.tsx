@@ -15,6 +15,8 @@ const { from, getUser, isCloudConfigured } = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from, auth: { getUser } } }));
 vi.mock("@/integrations/supabase/availability", () => ({ isCloudConfigured }));
 
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "user" }, loading: false }) }));
+
 const scan: StoredScan = {
   id: "test-scan",
   createdAt: "2026-01-01T00:00:00Z",
@@ -63,6 +65,20 @@ describe("scan history", () => {
 
     await expect(saveScan(scan, queryClient)).resolves.toBe("cloud-scan");
     expect(queryClient.getQueryState(["scans", "user"])?.isInvalidated).toBe(true);
+    expect(scanStore.get(scan.id)).toBeNull();
+  });
+
+  it("never silently switches an account scan to device storage", async () => {
+    isCloudConfigured.mockReturnValue(true);
+    getUser.mockResolvedValue({ data: { user: { id: "user" } } });
+    from.mockReturnValue({
+      insert: () => ({
+        select: () => ({ single: async () => ({ error: { code: "42501" } }) }),
+      }),
+    });
+    await expect(saveScan(scan, new QueryClient(), "user")).rejects.toThrow(
+      "saved to your account",
+    );
     expect(scanStore.get(scan.id)).toBeNull();
   });
 

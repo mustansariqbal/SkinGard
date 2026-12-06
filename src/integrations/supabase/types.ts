@@ -420,6 +420,7 @@ export type Database = {
       }
     }
     Functions: {
+      cms_dashboard_totals: { Args: Record<never, never>; Returns: Json }
       cms_can_read_customers: { Args: Record<never, never>; Returns: boolean }
       cms_list_customers: {
         Args: { search_text: string; page_offset: number }

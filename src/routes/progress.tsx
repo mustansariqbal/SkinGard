@@ -11,7 +11,7 @@ import {
 import { SiteFooter, SiteHeader } from "@/components/skin/site-chrome";
 import { SignalBar } from "@/components/skin/ui";
 import { SIGNALS } from "@/lib/skin/signals";
-import { useDeleteScan, useHistory } from "@/lib/skin/history";
+import { useDeleteScan, useHistory, useMoveDeviceScans } from "@/lib/skin/history";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { CMS_ORIGIN } from "@/lib/skin/site-origins";
@@ -25,7 +25,8 @@ export const Route = createFileRoute("/progress")({
 });
 
 function ProgressPage() {
-  const { scans, loading, error, signedIn } = useHistory();
+  const { scans, loading, error, signedIn, deviceScanCount } = useHistory();
+  const moveScans = useMoveDeviceScans();
   const { user, isAdmin } = useAuth();
   const del = useDeleteScan();
   const [toDelete, setToDelete] = useState<string | null>(null);
@@ -102,8 +103,19 @@ function ProgressPage() {
 
         <div className="mt-6 flex items-start gap-3 rounded-md border border-border p-4 text-sm text-muted-foreground">
           {signedIn ? <Cloud className="mt-0.5 size-4 shrink-0 text-primary" /> : <Smartphone className="mt-0.5 size-4 shrink-0 text-accent" />}
-          {signedIn ? `Signed in as ${user?.email}. New scans are saved to your account.` : "You're not signed in — scans are saved on this device only. Sign in to keep your history across devices."}
+          {signedIn ? `${user?.email ? `Signed in as ${user.email}. ` : "Signed in. "}New scans are saved to your account.` : "You're not signed in — scans are saved on this device only. Sign in to keep your history across devices."}
         </div>
+
+        {signedIn && deviceScanCount > 0 && (
+          <section aria-label="Guest scans on this device" className="mt-4 rounded-md border border-border p-4 text-sm">
+            <p>{deviceScanCount} guest {deviceScanCount === 1 ? "scan is" : "scans are"} saved on this device. Move them only if they belong to you.</p>
+            <Button type="button" variant="outline" className="mt-3" disabled={moveScans.isPending}
+              onClick={() => moveScans.mutate(undefined, {
+                onSuccess: (count) => toast.success(`Moved ${count} ${count === 1 ? "scan" : "scans"} to your account.`),
+                onError: () => toast.error("Some scans could not be moved. Remaining scans are still on this device."),
+              })}>{moveScans.isPending ? "Moving scans…" : "Move scans to my account"}</Button>
+          </section>
+        )}
 
         {error && <p role="alert" className="mt-4 text-sm text-destructive"><CmsText field="could-not-load-scans-from-your">Could not load scans from your account. Refresh to try again.</CmsText></p>}
         {loading ? (
