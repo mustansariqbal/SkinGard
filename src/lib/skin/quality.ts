@@ -25,6 +25,12 @@ export interface QualityReport {
     | "angle";
 }
 
+export function captureDisposition(quality: QualityReport, attempt: number, limit: number) {
+  const faceVerified = quality.position.status === "pass" && quality.angle.status === "pass";
+  if (quality.blocking || !faceVerified) return attempt < limit ? "retry" : "restart";
+  return quality.overall === "good" || attempt >= limit ? "accept" : "retry";
+}
+
 function loadImage(src: string) {
   return new Promise<HTMLImageElement>((res, rej) => {
     const img = new Image();

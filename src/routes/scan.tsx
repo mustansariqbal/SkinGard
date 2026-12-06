@@ -22,10 +22,15 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Corners, Disclaimer, Logo, SignalBar } from "@/components/skin/ui";
-import { assessQuality, type CheckStatus, type QualityReport } from "@/lib/skin/quality";
+import {
+  assessQuality,
+  captureDisposition,
+  type CheckStatus,
+  type QualityReport,
+} from "@/lib/skin/quality";
 import { combineCaptures, maximumCaptures } from "@/lib/skin/combine-captures";
 import type { StoredScan } from "@/lib/skin/store";
-import { getAnalysisProvider, type AnalysisResult } from "@/lib/skin/analysis";
+import { getAnalysisProvider } from "@/lib/skin/analysis";
 import { useAuth } from "@/hooks/use-auth";
 import { isMeasuredAnalysis } from "@/lib/skin/appearance-evidence";
 import { saveScan } from "@/lib/skin/history";
@@ -45,7 +50,7 @@ export const Route = createFileRoute("/scan")({
 });
 
 type Step = "consent" | "method" | "camera" | "review" | "analyzing" | "error";
-type ErrKind = "denied" | "unsupported" | "upload" | "analysis" | "duplicate";
+type ErrKind = "denied" | "unsupported" | "upload" | "analysis";
 
 const STAGES = [
   "Confirming image quality",
@@ -59,9 +64,9 @@ function ScanPage() {
   const { user, loading: authLoading } = useAuth();
   const uploadId = useRef<string | null>(null);
   const scanOwner = useRef<string | null>(null);
-  const captures = useRef<AnalysisResult[]>([]);
   const pendingSave = useRef<StoredScan | null>(null);
-  const [recaptureCount, setRecaptureCount] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const [cameraSession, setCameraSession] = useState(false);
   const analysisProvider = getAnalysisProvider();
   const signedIn = !!user && !user.is_anonymous;
   const [visionConsent, setVisionConsent] = useState<string>();
@@ -93,15 +98,16 @@ function ScanPage() {
 
   const review = async (dataUrl: string) => {
     if (scanOwner.current !== user?.id) {
-      captures.current = [];
       pendingSave.current = null;
       uploadId.current = null;
-      setRecaptureCount(0);
     }
+    if (scanOwner.current === user?.id && attempt >= maximumCaptures) return;
+    setAttempt(scanOwner.current === user?.id ? attempt + 1 : 1);
     uploadId.current ??= crypto.randomUUID();
     scanOwner.current = user?.id ?? null;
     pendingSave.current = null;
     setImage(dataUrl);
+    setQuality(null);
     setStep("review");
     setChecking(true);
     try {
@@ -140,19 +146,26 @@ function ScanPage() {
     reader.readAsDataURL(f);
   };
 
+  const usable =
+    !!quality &&
+    !quality.blocking &&
+    quality.position.status === "pass" &&
+    quality.angle.status === "pass";
+  const needsRetake = quality && captureDisposition(quality, attempt, maximumCaptures) !== "accept";
+
   const analyze = async () => {
     if (
       !image ||
       !quality ||
-      quality.blocking ||
+      needsRetake ||
+      !usable ||
       !uploadId.current ||
       authLoading ||
-      !signedIn ||
-      quality.position.status !== "pass" ||
-      quality.angle.status !== "pass"
+      !signedIn
     )
       return;
     const scanId = uploadId.current;
+    setCameraSession(false);
     setStep("analyzing");
     setStage(0);
     const timer = setInterval(() => setStage((s) => Math.min(STAGES.length - 1, s + 1)), 550);
@@ -162,22 +175,13 @@ function ScanPage() {
         if (!isMeasuredAnalysis(result.provider) || !result.photo || !result.evidence) {
           throw new Error("Could not verify a facial analysis.");
         }
-        if (captures.current.some((capture) => capture.photo === result.photo)) {
-          fail("duplicate");
-          return;
-        }
-        captures.current = [...captures.current, result];
-        const combined = combineCaptures(captures.current, result);
-        if (!combined.evidence.skinType && captures.current.length < maximumCaptures) {
-          setRecaptureCount(captures.current.length);
-          setImage(null);
-          setQuality(null);
-          setStep("method");
-          return;
-        }
-        const enriched = visionChoice && visionConsent === visionChoice && vision.data && scanOwner.current
-          ? await addVisionEstimates(combined, vision.data, scanOwner.current).catch(() => combined)
-          : combined;
+        const combined = combineCaptures([result], result);
+        const enriched =
+          visionChoice && visionConsent === visionChoice && vision.data && scanOwner.current
+            ? await addVisionEstimates(combined, vision.data, scanOwner.current).catch(
+                () => combined,
+              )
+            : combined;
         const { photo, evidence, ...savedResult } = enriched;
         pendingSave.current = {
           id: scanId,
@@ -196,12 +200,36 @@ function ScanPage() {
     }
   };
 
-  const reset = () => {
+  function restart() {
     setImage(null);
     setQuality(null);
     setErr(null);
+    setAttempt(0);
+    uploadId.current = null;
+    pendingSave.current = null;
+    setStep(cameraSession ? "camera" : "method");
+  }
+
+  function exitCamera() {
+    if (step === "review" && checking) return;
+    restart();
+    setCameraSession(false);
     setStep("method");
-  };
+  }
+
+  function retake() {
+    if (attempt >= maximumCaptures) {
+      restart();
+      return;
+    }
+    if (cameraSession) {
+      setImage(null);
+      setQuality(null);
+      setStep("camera");
+    } else {
+      fileRef.current?.click();
+    }
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -238,7 +266,9 @@ function ScanPage() {
                 </Button>
               </div>
             )}
-            <Button asChild variant="outline"><Link to="/demo">Try a sample or temporary photo preview</Link></Button>
+            <Button asChild variant="outline">
+              <Link to="/demo">Try a sample or temporary photo preview</Link>
+            </Button>
             {signedIn && (
               <>
                 <label className="flex items-start gap-3 rounded-lg border border-border p-4">
@@ -266,11 +296,20 @@ function ScanPage() {
                   Include my cropped face preview in reports viewed or downloaded by authorised
                   SkinGrad CRM staff.
                 </label>
-                {vision.data && <label className="flex items-start gap-3 rounded-lg border border-border p-4 text-sm">
-                  <input type="checkbox" className="mt-1 size-4 accent-primary" checked={!!visionChoice && visionConsent === visionChoice}
-                    onChange={(event) => setVisionConsent(event.target.checked ? visionChoice : undefined)} />
-                  Send the cropped face from my final capture to {vision.data} for additional cosmetic estimates (optional).
-                </label>}
+                {vision.data && (
+                  <label className="flex items-start gap-3 rounded-lg border border-border p-4 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-1 size-4 accent-primary"
+                      checked={!!visionChoice && visionConsent === visionChoice}
+                      onChange={(event) =>
+                        setVisionConsent(event.target.checked ? visionChoice : undefined)
+                      }
+                    />
+                    Send the cropped face from my final capture to {vision.data} for additional
+                    cosmetic estimates (optional).
+                  </label>
+                )}
                 <Disclaimer />
                 <CmsSections />
                 <Button
@@ -291,16 +330,12 @@ function ScanPage() {
             <h1 className="font-serif text-5xl">
               <CmsText field="how-would-you-like-to-scan">How would you like to scan?</CmsText>
             </h1>
-            {recaptureCount > 0 && (
-              <p role="status" className="rounded-lg border p-4 text-sm">
-                Skin type is still uncertain. Take photo {recaptureCount + 1} of {maximumCaptures}{" "}
-                in even light without makeup or glare. SkinGrad will combine the usable photos into
-                one report.
-              </p>
-            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <button
-                onClick={() => setStep("camera")}
+                onClick={() => {
+                  setCameraSession(true);
+                  setStep("camera");
+                }}
                 className="group rounded-lg border border-border p-6 text-left transition hover:border-primary"
               >
                 <Camera className="size-7 text-primary" />
@@ -320,36 +355,55 @@ function ScanPage() {
                 </p>
               </button>
             </div>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="sr-only"
-              onChange={(e) => onFile(e.target.files?.[0])}
-              aria-label="Upload a photo"
-            />
           </section>
         )}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            onFile(file);
+          }}
+          aria-label="Upload a photo"
+        />
 
-        {step === "camera" && (
-          <CameraStep onCapture={review} onError={fail} onBack={() => setStep("method")} />
+        {cameraSession && (step === "camera" || step === "review") && (
+          <CameraStep
+            onCapture={review}
+            onError={fail}
+            onBack={exitCamera}
+            attempt={step === "review" ? attempt : attempt + 1}
+            preview={step === "review" ? (image ?? undefined) : undefined}
+          />
         )}
 
         {step === "review" && image && (
-          <section className="animate-rise grid gap-8 md:grid-cols-2">
-            <div className="relative overflow-hidden rounded-lg border border-border">
-              <img
-                src={image}
-                alt="Your captured photo"
-                className="aspect-[3/4] w-full object-cover"
-              />
-              {checking && <div className="scan-beam animate-scan absolute inset-x-0 h-0.5" />}
-              <Corners className="m-3" />
-            </div>
-            <div className="space-y-6">
-              <h1 className="font-serif text-4xl">
+          <section
+            className={cn("animate-rise grid gap-6", cameraSession ? "mt-5" : "md:grid-cols-2")}
+          >
+            {!cameraSession && (
+              <div className="relative overflow-hidden rounded-lg border border-border">
+                <img
+                  src={image}
+                  alt="Your captured photo"
+                  className="aspect-[3/4] w-full object-cover"
+                />
+                {checking && <div className="scan-beam animate-scan absolute inset-x-0 h-0.5" />}
+                <Corners className="m-3" />
+              </div>
+            )}
+            <div className={cn("space-y-4", cameraSession && "mx-auto w-full max-w-md")}>
+              <h1 className="font-serif text-3xl">
                 <CmsText field="photo-quality">Photo quality</CmsText>
               </h1>
+              {!cameraSession && (
+                <p className="text-sm text-muted-foreground">
+                  Photo {attempt} of up to {maximumCaptures}
+                </p>
+              )}
               {checking || !quality ? (
                 <p className="flex items-center gap-2 text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" /> Checking your photo…
@@ -357,9 +411,12 @@ function ScanPage() {
               ) : (
                 <>
                   <QualityBanner q={quality} />
-                  {quality.rgbQuality && <p className="text-sm text-muted-foreground">
-                    Capture confidence · {quality.rgbQuality.confidence}. Use soft, even light and avoid flash or glare. Photograph bare skin when practical.
-                  </p>}
+                  {quality.rgbQuality && (
+                    <p className="text-sm text-muted-foreground">
+                      Capture confidence · {quality.rgbQuality.confidence}. Use soft, even light and
+                      avoid flash or glare. Photograph bare skin when practical.
+                    </p>
+                  )}
                   <ul className="divide-y divide-border border-y border-border">
                     <QRow
                       label="Lighting"
@@ -379,32 +436,34 @@ function ScanPage() {
                     />
                   </ul>
                   <div className="flex flex-wrap gap-3">
-                    <Button variant="outline" onClick={reset}>
-                      <RefreshCw /> Retake
-                    </Button>
-                    {(quality.blocking || quality.position.status !== "pass" || quality.angle.status !== "pass") && (
-                      <Button asChild variant="ghost"><Link to="/demo">Explore a photo in demo mode</Link></Button>
+                    {needsRetake && (
+                      <Button variant="outline" onClick={retake}>
+                        <RefreshCw />{" "}
+                        {attempt >= maximumCaptures
+                          ? "Start again"
+                          : cameraSession
+                            ? "Retake photo"
+                            : "Choose another photo"}
+                      </Button>
                     )}
-                    <Button
-                      variant="scan"
-                      onClick={analyze}
-                      disabled={
-                        !signedIn ||
-                        authLoading ||
-                        !!quality.blocking ||
-                        quality.position.status !== "pass" ||
-                        quality.angle.status !== "pass"
-                      }
-                    >
-                      Generate skin report
-                    </Button>
+                    {!usable && (
+                      <Button asChild variant="ghost">
+                        <Link to="/demo">Explore a photo in demo mode</Link>
+                      </Button>
+                    )}
+                    {!needsRetake && (
+                      <Button variant="scan" onClick={analyze} disabled={!signedIn || authLoading}>
+                        Generate skin report
+                      </Button>
+                    )}
                   </div>
-                  {!quality.blocking &&
-                    (quality.position.status !== "pass" || quality.angle.status !== "pass") && (
-                      <p role="status" className="text-sm text-muted-foreground">
-                        Retake with one centred, front-facing face to continue.
-                      </p>
-                    )}
+                  {needsRetake && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {attempt < maximumCaptures
+                        ? `Take photo ${attempt + 1} of ${maximumCaptures} to improve capture quality.`
+                        : "Start a new set of captures with even light and a centred, front-facing face."}
+                    </p>
+                  )}
                 </>
               )}
             </div>
@@ -449,7 +508,10 @@ function ScanPage() {
         )}
 
         {step === "error" && err && (
-          <ErrorState kind={err} onRetry={err === "analysis" ? () => setStep("review") : reset} />
+          <ErrorState
+            kind={err}
+            onRetry={err === "analysis" ? () => setStep("review") : exitCamera}
+          />
         )}
       </main>
     </div>
@@ -479,14 +541,18 @@ function Stepper({ step }: { step: Step }) {
   );
 }
 
-function CameraStep({
+export function CameraStep({
   onCapture,
   onError,
   onBack,
+  attempt,
+  preview,
 }: {
   onCapture: (d: string) => void;
   onError: (k: ErrKind) => void;
   onBack: () => void;
+  attempt: number;
+  preview?: string;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
@@ -515,11 +581,12 @@ function CameraStep({
             .catch(() => setReady(true));
         }
       })
-      .catch((e: DOMException) =>
-        onError(
-          e?.name === "NotAllowedError" || e?.name === "SecurityError" ? "denied" : "unsupported",
-        ),
-      );
+      .catch((e: DOMException) => {
+        if (!cancelled)
+          onError(
+            e?.name === "NotAllowedError" || e?.name === "SecurityError" ? "denied" : "unsupported",
+          );
+      });
     return () => {
       cancelled = true;
       streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -536,7 +603,7 @@ function CameraStep({
     if (!ctx) return;
     const id = setInterval(() => {
       const v = videoRef.current;
-      if (!v) return;
+      if (!v?.videoWidth || !v.videoHeight) return;
       ctx.drawImage(v, 0, 0, 32, 32);
       const d = ctx.getImageData(0, 0, 32, 32).data;
       let t = 0;
@@ -549,7 +616,7 @@ function CameraStep({
 
   const capture = useCallback(() => {
     const v = videoRef.current;
-    if (!v) return;
+    if (!v?.videoWidth || !v.videoHeight) return;
     const c = document.createElement("canvas");
     c.width = v.videoWidth;
     c.height = v.videoHeight;
@@ -558,13 +625,12 @@ function CameraStep({
     ctx.translate(c.width, 0);
     ctx.scale(-1, 1);
     ctx.drawImage(v, 0, 0);
-    streamRef.current?.getTracks().forEach((t) => t.stop());
     onCapture(c.toDataURL("image/jpeg", 0.9));
   }, [onCapture]);
 
   return (
     <section className="animate-rise space-y-5">
-      <div className="relative mx-auto aspect-[3/4] w-full max-w-md overflow-hidden rounded-lg border border-border bg-ink">
+      <div className="relative mx-auto aspect-[3/4] max-h-[58dvh] w-full max-w-md overflow-hidden rounded-lg border border-border bg-ink">
         <video
           ref={videoRef}
           playsInline
@@ -572,26 +638,35 @@ function CameraStep({
           className="h-full w-full -scale-x-100 object-cover"
           aria-label="Live camera preview"
         />
-        <svg viewBox="0 0 100 133" className="absolute inset-0 h-full w-full" aria-hidden>
-          <defs>
-            <mask id="oval">
-              <rect width="100" height="133" fill="white" />
-              <ellipse cx="50" cy="60" rx="32" ry="44" fill="black" />
-            </mask>
-          </defs>
-          <rect width="100" height="133" fill="black" opacity="0.5" mask="url(#oval)" />
-          <ellipse
-            cx="50"
-            cy="60"
-            rx="32"
-            ry="44"
-            fill="none"
-            stroke={light === "ok" ? "var(--signal)" : "var(--warn)"}
-            strokeWidth="0.6"
-            strokeDasharray="2 1.5"
+        {preview && (
+          <img
+            src={preview}
+            alt="Captured photo preview"
+            className="absolute inset-0 size-full object-cover"
           />
-        </svg>
-        <div className="scan-beam animate-scan absolute inset-x-0 h-0.5 opacity-60" />
+        )}
+        {!preview && (
+          <svg viewBox="0 0 100 133" className="absolute inset-0 h-full w-full" aria-hidden>
+            <defs>
+              <mask id="oval">
+                <rect width="100" height="133" fill="white" />
+                <ellipse cx="50" cy="60" rx="32" ry="44" fill="black" />
+              </mask>
+            </defs>
+            <rect width="100" height="133" fill="black" opacity="0.5" mask="url(#oval)" />
+            <ellipse
+              cx="50"
+              cy="60"
+              rx="32"
+              ry="44"
+              fill="none"
+              stroke={light === "ok" ? "var(--signal)" : "var(--warn)"}
+              strokeWidth="0.6"
+              strokeDasharray="2 1.5"
+            />
+          </svg>
+        )}
+        {!preview && <div className="scan-beam animate-scan absolute inset-x-0 h-0.5 opacity-60" />}
         <div className="absolute inset-x-3 top-3 flex justify-between gap-2">
           <span
             className={cn(
@@ -607,7 +682,7 @@ function CameraStep({
                 : "Too bright — avoid direct light"}
           </span>
           <span className="rounded-md bg-background/75 px-2 py-1 text-xs text-muted-foreground backdrop-blur">
-            Arm's length
+            Photo {attempt} of up to {maximumCaptures}
           </span>
         </div>
         {!ready && (
@@ -615,29 +690,35 @@ function CameraStep({
             <Loader2 className="animate-spin" />
           </div>
         )}
-        <p className="absolute inset-x-0 bottom-4 text-center text-sm font-medium text-primary-foreground drop-shadow">
-          Fit your face inside the oval
-        </p>
+        {!preview && (
+          <p className="absolute inset-x-0 bottom-4 text-center text-sm font-medium text-primary-foreground drop-shadow">
+            Fit your face inside the oval
+          </p>
+        )}
       </div>
-      <ul className="mx-auto grid max-w-md grid-cols-3 gap-2 text-center text-xs text-muted-foreground">
-        <li className="flex flex-col items-center gap-1.5">
-          <ScanFace className="size-4 text-primary" /> Face the camera
-        </li>
-        <li className="flex flex-col items-center gap-1.5">
-          <Smile className="size-4 text-primary" /> Neutral expression
-        </li>
-        <li className="flex flex-col items-center gap-1.5">
-          <Glasses className="size-4 text-primary" /> Remove glasses
-        </li>
-      </ul>
-      <div className="flex justify-center gap-3">
-        <Button variant="outline" onClick={onBack}>
-          <ArrowLeft /> Back
-        </Button>
-        <Button variant="scan" size="lg" onClick={capture} disabled={!ready}>
-          <Camera /> Capture
-        </Button>
-      </div>
+      {!preview && (
+        <>
+          <ul className="mx-auto grid max-w-md grid-cols-3 gap-2 text-center text-xs text-muted-foreground">
+            <li className="flex flex-col items-center gap-1.5">
+              <ScanFace className="size-4 text-primary" /> Face the camera
+            </li>
+            <li className="flex flex-col items-center gap-1.5">
+              <Smile className="size-4 text-primary" /> Neutral expression
+            </li>
+            <li className="flex flex-col items-center gap-1.5">
+              <Glasses className="size-4 text-primary" /> Remove glasses
+            </li>
+          </ul>
+          <div className="flex justify-center gap-3">
+            <Button variant="outline" onClick={onBack}>
+              <ArrowLeft /> Back
+            </Button>
+            <Button variant="scan" size="lg" onClick={capture} disabled={!ready}>
+              <Camera /> Capture
+            </Button>
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -803,11 +884,6 @@ function ErrorState({ kind, onRetry }: { kind: ErrKind; onRetry: () => void }) {
       icon: AlertTriangle,
       t: "Could not complete the scan",
       d: "Your scan may not have saved. Return to the photo review and try again.",
-    },
-    duplicate: {
-      icon: ImageUp,
-      t: "Take a new photo",
-      d: "This photo was already counted in this scan. Take a separate photo or select a different one.",
     },
   }[kind];
   return (
