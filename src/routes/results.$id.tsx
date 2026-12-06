@@ -6,8 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/skin/site-chrome";
-import { Disclaimer, ScoreRing } from "@/components/skin/ui";
-import { bandLabel } from "@/lib/skin/signals";
+import { Disclaimer } from "@/components/skin/ui";
+import { ReportLensStrip, ReportOverview } from "@/components/skin/report-overview";
 import { useScan } from "@/lib/skin/history";
 import { AnalysisDashboard } from "@/components/skin/analysis-dashboard";
 import { DownloadScanReport, ScanReportBody } from "@/components/skin/scan-report";
@@ -110,41 +110,14 @@ function ResultsPage() {
 
   return (
     <Shell>
-      <section className="border-b border-border">
-        <div className="mx-auto grid max-w-5xl gap-8 px-5 py-12 sm:grid-cols-[auto_1fr] sm:items-center lg:px-8">
-          <ScoreRing score={report.overall} size={188} />
-          <div>
-            <p className="label-mono text-primary">
-              {report.sample ? "Example grade" : bandLabel(report.overall)}
-            </p>
-            <h1 className="mt-2 font-serif text-4xl sm:text-5xl">
-              {report.sample ? "Demonstration scan report" : "Your skin scan report"}
-            </h1>
-            <p className="mt-3 text-muted-foreground">{report.assessment}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{report.overallExplanation}</p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {report.dateLabel} ·{" "}
-              {report.sample ? "Sample scores" : `Assessment confidence: ${report.confidence}`}
-            </p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <DownloadScanReport
-                report={report}
-                photo={scan.thumbnail || undefined}
-                disabled={matchesLoading || matchesError}
-              />
-              <Button asChild variant="scan">
-                <Link to="/recommendations" search={{ scan: id }}>
-                  Explore ingredients <ArrowRight />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section
-        className="mx-auto max-w-5xl space-y-8 px-5 py-10 lg:px-8"
-        aria-label="Report preview"
-      >
+      <section className="mx-auto max-w-6xl space-y-8 px-5 py-10 lg:px-8" aria-label="Report preview">
+        <ReportOverview report={report} photo={scan.thumbnail || undefined} mainHeading actions={
+          <>
+            <DownloadScanReport report={report} photo={scan.thumbnail || undefined} disabled={matchesLoading || matchesError} />
+            <Button asChild variant="scan"><Link to="/recommendations" search={{ scan: id }}>Explore ingredients <ArrowRight /></Link></Button>
+          </>
+        } />
+        {scan.thumbnail && <ReportLensStrip photo={scan.thumbnail} />}
         {!report.onDevice && <label className="grid max-w-xs gap-2 text-sm font-medium">
           Skin type
           <select

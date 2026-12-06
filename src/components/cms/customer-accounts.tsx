@@ -2,7 +2,8 @@ import { readAppearanceEvidence } from "@/lib/skin/appearance-evidence";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, LockKeyhole } from "lucide-react";
-import { ReportPhoto } from "@/components/skin/report-photo";
+import { ReportLensStrip, ReportOverview } from "@/components/skin/report-overview";
+import { AnalysisDashboard } from "@/components/skin/analysis-dashboard";
 import { DownloadScanReport, ScanReportBody } from "@/components/skin/scan-report";
 import { makeScanReport, personalScanSignals, reportPriorities } from "@/lib/skin/scan-report";
 import { Button } from "@/components/ui/button";
@@ -387,11 +388,6 @@ function CustomerScans({ operatorId, customerId }: DetailProps) {
                   {report.sample ? "Demonstration" : bandLabel(scan.overall)}
                 </summary>
                 <div className="mt-4 space-y-4">
-                  <p className="text-sm text-muted-foreground">{report.assessment}</p>
-                  <p className="text-sm text-muted-foreground">{report.overallExplanation}</p>
-                  {!report.sample && (
-                    <p className="text-sm">Assessment confidence: {report.confidence}</p>
-                  )}
                   {openScan === scan.id && quality.isPending && (
                     <p role="status" className="text-sm">
                       Loading capture checks…
@@ -405,16 +401,17 @@ function CustomerScans({ operatorId, customerId }: DetailProps) {
                       </button>
                     </p>
                   )}
+                  {openScan === scan.id && <ReportOverview report={report} photo={reportPhoto} actions={
+                    <DownloadScanReport
+                      photo={reportPhoto}
+                      report={report}
+                      disabled={matchesLoading || matchesError || quality.isPending || quality.isError}
+                    />
+                  } />}
+                  {openScan === scan.id && reportPhoto && <ReportLensStrip photo={reportPhoto} />}
                   {openScan === scan.id && reportPhoto && (
-                    <ReportPhoto photo={reportPhoto} evidence={report.evidence} />
+                    <AnalysisDashboard key={scan.id} image={reportPhoto} report={report} sample={report.sample} />
                   )}
-                  <DownloadScanReport
-                    photo={openScan === scan.id ? reportPhoto : undefined}
-                    report={report}
-                    disabled={
-                      matchesLoading || matchesError || quality.isPending || quality.isError
-                    }
-                  />
                   <ScanReportBody
                     report={report}
                     matchesLoading={matchesLoading}

@@ -15,28 +15,45 @@ export function ScanReportBody({
   matchesLoading?: boolean;
   matchesError?: boolean;
 }) {
+  const [period, setPeriod] = useState<"am" | "pm">("am");
+  const scoped = report.products.filter(
+    ({ product }) =>
+      !product.routine_slot || product.routine_slot === "both" || product.routine_slot === period,
+  );
   return (
     <div className="space-y-7">
-      {report.summary && <section className="rounded-lg border bg-card p-4">
-        <h3 className="font-serif text-2xl">What to focus on</h3>
-        <p className="mt-2 text-sm text-muted-foreground">{report.summary}</p>
-      </section>}
+      {report.summary && (
+        <section className="rounded-lg border bg-card p-4">
+          <h3 className="font-serif text-2xl">What to focus on</h3>
+          <p className="mt-2 text-sm text-muted-foreground">{report.summary}</p>
+        </section>
+      )}
       <section>
-        <h3 className="font-serif text-2xl">Skin signal breakdown</h3>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+        <p className="label-mono text-primary">Twelve signals</p>
+        <h3 className="mt-1 text-2xl">Skin-signal breakdown</h3>
+        <ul className="mt-3 divide-y border-y">
           {report.signals.map(
             ({ key, label, score, grade, explanation, supportiveIngredients }) => (
-              <li key={key} className="rounded-lg border p-3">
-                <p className="text-sm font-medium">
-                  {label} · {score === undefined ? grade : `${score}/100 · ${grade}`}
-                </p>
-                {score !== undefined && <SignalBar value={score} className="mt-2" />}
-                <p className="mt-2 text-sm text-muted-foreground">{explanation}</p>
-                {supportiveIngredients.length > 0 && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    <strong>Ingredient families</strong> · {supportiveIngredients.join(", ")}
-                  </p>
-                )}
+              <li key={key} className="py-2">
+                <details>
+                  <summary className="cursor-pointer">
+                    <span className="inline-grid w-[calc(100%-1.25rem)] grid-cols-[1fr_auto] items-center gap-2 text-sm md:grid-cols-[minmax(9rem,0.7fr)_2fr_auto]">
+                      <span className="font-medium">{label}</span>
+                      {score !== undefined && (
+                        <SignalBar value={score} className="hidden md:block" />
+                      )}
+                      <span className="justify-self-end text-xs tabular-nums text-muted-foreground">
+                        {score === undefined ? grade : `${score}/100 · ${grade}`}
+                      </span>
+                    </span>
+                  </summary>
+                  <p className="mt-2 pl-4 text-sm text-muted-foreground">{explanation}</p>
+                  {supportiveIngredients.length > 0 && (
+                    <p className="mt-1 pl-4 text-xs text-primary">
+                      Ingredient families · {supportiveIngredients.join(", ")}
+                    </p>
+                  )}
+                </details>
               </li>
             ),
           )}
@@ -44,15 +61,47 @@ export function ScanReportBody({
       </section>
       <section>
         <h3 className="font-serif text-2xl">Capture quality</h3>
-        {report.evidence?.rgb && <details className="mt-3 rounded-lg border p-3 text-sm">
-          <summary className="cursor-pointer font-medium">RGB image metrics · {report.evidence.rgb.confidence} confidence</summary>
-          <p className="mt-2 text-muted-foreground">Glare coverage {Math.round(report.evidence.rgb.glareCoverage * 100)}% · Left/right lighting difference {Math.round(report.evidence.rgb.imbalance * 100)}%</p>
-          <p className="mt-2 text-muted-foreground">Use even, soft light. Turn off the flash and photograph bare skin when practical.</p>
-          <div className="mt-2 overflow-x-auto"><table className="min-w-full text-left text-xs">
-            <thead><tr>{["Zone", "Redness", "Pigment contrast", "Texture", "Shine"].map((label) => <th key={label} scope="col" className="p-2">{label}</th>)}</tr></thead>
-            <tbody>{report.evidence.rgb.zones.map(({ zone, redness, pigment, texture, shine }) => <tr key={zone} className="border-t"><th scope="row" className="p-2 font-medium">{zone}</th>{[redness, pigment, texture, shine].map((value, index) => <td key={index} className="p-2">{Math.round(value * 100)}%</td>)}</tr>)}</tbody>
-          </table></div>
-        </details>}
+        {report.evidence?.rgb && (
+          <details className="mt-3 rounded-lg border p-3 text-sm">
+            <summary className="cursor-pointer font-medium">
+              RGB image metrics · {report.evidence.rgb.confidence} confidence
+            </summary>
+            <p className="mt-2 text-muted-foreground">
+              Glare coverage {Math.round(report.evidence.rgb.glareCoverage * 100)}% · Left/right
+              lighting difference {Math.round(report.evidence.rgb.imbalance * 100)}%
+            </p>
+            <p className="mt-2 text-muted-foreground">
+              Use even, soft light. Turn off the flash and photograph bare skin when practical.
+            </p>
+            <div className="mt-2 overflow-x-auto">
+              <table className="min-w-full text-left text-xs">
+                <thead>
+                  <tr>
+                    {["Zone", "Redness", "Pigment contrast", "Texture", "Shine"].map((label) => (
+                      <th key={label} scope="col" className="p-2">
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.evidence.rgb.zones.map(({ zone, redness, pigment, texture, shine }) => (
+                    <tr key={zone} className="border-t">
+                      <th scope="row" className="p-2 font-medium">
+                        {zone}
+                      </th>
+                      {[redness, pigment, texture, shine].map((value, index) => (
+                        <td key={index} className="p-2">
+                          {Math.round(value * 100)}%
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        )}
         {report.checks.length ? (
           <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
             {report.checks.map(({ label, status, note }) => (
@@ -71,11 +120,34 @@ export function ScanReportBody({
         )}
       </section>
       <section>
-        <h3 className="font-serif text-2xl">Suggested products</h3>
-        <p className="mt-2 text-sm">{report.onDevice ? "Photo-estimated skin type" : "Selected skin type"}: {report.skinType ?? (report.onDevice ? "Uncertain" : "Not set")}</p>
-        {report.evidence?.skinTypeReason && <p className="mt-1 text-sm text-muted-foreground">{report.evidence.skinTypeReason}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-2xl">Your matched routine</h3>
+          <div className="flex gap-1 rounded-md border p-1" aria-label="Routine time">
+            {(["am", "pm"] as const).map((slot) => (
+              <Button
+                key={slot}
+                size="sm"
+                variant={period === slot ? "secondary" : "ghost"}
+                aria-pressed={period === slot}
+                onClick={() => setPeriod(slot)}
+              >
+                {slot === "am" ? "Morning" : "Evening"}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <p className="mt-2 text-sm">
+          {report.onDevice ? "Photo-estimated skin type" : "Selected skin type"}:{" "}
+          {report.skinType ?? (report.onDevice ? "Uncertain" : "Not set")}
+        </p>
+        {report.evidence?.skinTypeReason && (
+          <p className="mt-1 text-sm text-muted-foreground">{report.evidence.skinTypeReason}</p>
+        )}
         {!!report.evidence?.photos?.length && report.evidence.photos.length > 1 && (
-          <ul aria-label="Evidence from each photo" className="my-3 space-y-1 text-sm text-muted-foreground">
+          <ul
+            aria-label="Evidence from each photo"
+            className="my-3 space-y-1 text-sm text-muted-foreground"
+          >
             {report.evidence.photos.map((photo, index) => {
               const description = describeCaptureEvidence(photo, index);
               return <li key={description}>{description}</li>;
@@ -93,20 +165,20 @@ export function ScanReportBody({
             Could not load ingredient matches. Refresh to retry.
           </p>
         )}
-        {!matchesLoading && !matchesError && !report.products.length && (
+        {!matchesLoading && !matchesError && !scoped.length && (
           <p className="mt-3 text-sm text-muted-foreground">
             No ingredient matches are available for these inputs.
           </p>
         )}
-        <ul className="mt-3 grid gap-3 md:grid-cols-2">
-          {report.products.map(({ product, reasons, fragrance }) => {
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {scoped.map(({ product, reasons, fragrance }) => {
             const url = inciSourceUrl(product.source_url);
             return (
-              <li key={product.id} className="rounded-lg border p-4">
-                <p className="text-sm text-muted-foreground">
+              <li key={product.id} className="rounded-lg border bg-card p-4">
+                <p className="label-mono text-muted-foreground">
                   {product.brand} · {product.kind}
                 </p>
-                <h4 className="font-medium">{product.name}</h4>
+                <h4 className="mt-2 font-medium">{product.name}</h4>
                 <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
                   {reasons.map(({ label, role }) => (
                     <li key={label}>
