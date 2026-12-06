@@ -432,6 +432,10 @@ export type Database = {
         Args: { customer_id: string; page_offset: number }
         Returns: CustomerScan[]
       }
+      cms_scan_report_quality: {
+        Args: { customer_id: string; scan_id: string }
+        Returns: Json
+      }
       cms_import_partner_inventory: { Args: { partner: string; rows: Json }; Returns: number }
       cms_import_partner_purchases: { Args: { partner: string; rows: Json }; Returns: number }
 

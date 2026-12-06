@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, LockKeyhole } from "lucide-react";
+import { DownloadScanReport, ScanReportBody } from "@/components/skin/scan-report";
+import { makeScanReport, personalScanSignals } from "@/lib/skin/scan-report";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -10,7 +12,7 @@ import { formatAmount } from "@/lib/cms/operations/partner-data";
 import { BRAND_MAP, PRODUCTS, matchProducts } from "@/lib/skin/catalog";
 import { inciCatalogueKey, readInciCatalogue } from "@/lib/skin/inci-catalogue";
 import { inciPriorities, rankInciProducts, SKIN_TYPES } from "@/lib/skin/inci";
-import { bandLabel, SIGNALS, SIGNAL_MAP, type SignalKey } from "@/lib/skin/signals";
+import { bandLabel, SIGNALS, type SignalKey } from "@/lib/skin/signals";
 
 type Customer = Database["public"]["Functions"]["cms_list_customers"]["Returns"][number];
 const pageSize = 25;
@@ -223,10 +225,42 @@ async function fetchScans(customerId: string, page: number) {
 
 function CustomerScans({ operatorId, customerId }: DetailProps) {
   const [page, setPage] = useState(0);
+  const [openScan, setOpenScan] = useState<string>();
+  const quality = useQuery({
+    queryKey: ["cms-scan-quality", operatorId, customerId, openScan],
+    enabled: !!openScan,
+    queryFn: async () => {
+      if (!openScan) return null;
+      const { data, error } = await supabase.rpc("cms_scan_report_quality", {
+        customer_id: customerId,
+        scan_id: openScan,
+      });
+      if (error) throw error;
+      return data;
+    },
+  });
   const scans = useQuery({
     queryKey: ["cms-customer-scans", operatorId, customerId, page],
     queryFn: () => fetchScans(customerId, page),
   });
+  const preference = useQuery({
+    queryKey: ["cms-scan-skin-type", operatorId, customerId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("customer_preferences")
+        .select("skin_type")
+        .eq("user_id", customerId)
+        .maybeSingle();
+      if (error) throw error;
+      return SKIN_TYPES.find((type) => type === data?.skin_type) ?? null;
+    },
+  });
+  const catalogue = useQuery({
+    queryKey: [...inciCatalogueKey, "published"],
+    queryFn: () => readInciCatalogue(true),
+  });
+  const matchesLoading = preference.isPending || catalogue.isPending;
+  const matchesError = preference.isError || catalogue.isError;
   return (
     <>
       <p className="mb-4 text-sm text-muted-foreground">
@@ -240,27 +274,72 @@ function CustomerScans({ operatorId, customerId }: DetailProps) {
         emptyMessage="No scans saved to this account."
       >
         <div className="divide-y">
-          {scans.data?.slice(0, pageSize).map((scan) => (
-            <details key={scan.id} className="py-3">
-              <summary className="cursor-pointer font-medium">
-                {formatDate(scan.created_at)} · {scan.overall}/100 · {bandLabel(scan.overall)}
-              </summary>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {scan.provider === "simulated" ? "Demonstration scan" : scan.provider} ·{" "}
-                {scan.confidence}
-              </p>
-              <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-                {Object.entries(readScores(scan.signals)).map(([key, value]) => (
-                  <Detail key={key} label={SIGNAL_MAP[key as SignalKey].label}>
-                    {value}/100
-                  </Detail>
-                ))}
-              </dl>
-            </details>
-          ))}
+          {scans.data?.slice(0, pageSize).map((scan) => {
+            const report = makeScanReport(
+              {
+                ...scan,
+                date: scan.created_at,
+                signals: readScores(scan.signals),
+                quality: openScan === scan.id ? quality.data : null,
+              },
+              preference.data ?? undefined,
+              catalogue.data ?? [],
+            );
+            return (
+              <details key={scan.id} className="py-4" open={openScan === scan.id}>
+                <summary
+                  className="cursor-pointer font-medium"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setOpenScan((current) => (current === scan.id ? undefined : scan.id));
+                  }}
+                >
+                  {formatDate(scan.created_at)} · {scan.overall}/100 ·{" "}
+                  {report.sample ? "Demonstration" : bandLabel(scan.overall)}
+                </summary>
+                <div className="mt-4 space-y-4">
+                  <p className="text-sm text-muted-foreground">{report.assessment}</p>
+                  {!report.sample && (
+                    <p className="text-sm">Assessment confidence: {report.confidence}</p>
+                  )}
+                  {openScan === scan.id && quality.isPending && (
+                    <p role="status" className="text-sm">
+                      Loading capture checks…
+                    </p>
+                  )}
+                  {openScan === scan.id && quality.isError && (
+                    <p role="alert" className="text-sm">
+                      Could not load capture checks.{" "}
+                      <button className="underline" onClick={() => void quality.refetch()}>
+                        Retry
+                      </button>
+                    </p>
+                  )}
+                  <DownloadScanReport
+                    report={report}
+                    disabled={
+                      matchesLoading || matchesError || quality.isPending || quality.isError
+                    }
+                  />
+                  <ScanReportBody
+                    report={report}
+                    matchesLoading={matchesLoading}
+                    matchesError={matchesError}
+                  />
+                </div>
+              </details>
+            );
+          })}
         </div>
       </LoadState>
-      <Pager page={page} setPage={setPage} next={(scans.data?.length ?? 0) > pageSize} />
+      <Pager
+        page={page}
+        setPage={(next) => {
+          setOpenScan(undefined);
+          setPage(next);
+        }}
+        next={(scans.data?.length ?? 0) > pageSize}
+      />
     </>
   );
 }
@@ -338,7 +417,12 @@ function CustomerSuggestions({ operatorId, customerId }: DetailProps) {
       ]);
       if (preference.error) throw preference.error;
       const latest = scans[0];
-      const scores = readScores(latest?.signals);
+      const scores = latest
+        ? (personalScanSignals({
+            provider: latest.provider,
+            signals: readScores(latest.signals),
+          }) ?? {})
+        : {};
       const skinType = SKIN_TYPES.find((type) => type === preference.data?.skin_type);
       const priorities = inciPriorities(scores, skinType);
       const ranks = rankInciProducts(catalogue, priorities, skinType).slice(0, 10);
@@ -355,7 +439,7 @@ function CustomerSuggestions({ operatorId, customerId }: DetailProps) {
     <>
       <p className="mb-4 text-sm text-muted-foreground">
         Current matches use the latest saved scan and the account’s selected skin type. They update
-        when the catalogue or scan changes.
+        when the catalogue or scan changes. Demonstration scores are excluded.
       </p>
       <LoadState
         pending={suggestions.isPending}

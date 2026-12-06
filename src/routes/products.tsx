@@ -38,7 +38,7 @@ function ProductsPage() {
   const [showFilters, setShowFilters] = useState(false);
 
   const list = useMemo(() => {
-    return matchProducts(latest?.result.signals ?? null).filter(({ product: p }) =>
+    return matchProducts(latest?.result.provider === "api" ? latest.result.signals : null).filter(({ product: p }) =>
       (routine === "all" || p.routine === routine || p.routine === "both") &&
       (!cat || p.category === cat) && (!pref || p.prefs.includes(pref)) && (!ing || p.ingredients.includes(ing)) &&
       p.price <= maxPrice && (!ff || p.fragranceFree) && (!vegan || p.vegan) && (!cf || p.crueltyFree) && (!savedOnly || saved.includes(p.id)),

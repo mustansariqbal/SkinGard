@@ -6,7 +6,15 @@ export interface QualityReport {
   position: { status: CheckStatus; note: string; faces: number | null };
   angle: { status: CheckStatus; note: string };
   overall: "good" | "fair" | "poor";
-  blocking: null | "no-face" | "multiple-faces" | "too-dark";
+  blocking:
+    | null
+    | "no-face"
+    | "multiple-faces"
+    | "too-dark"
+    | "overexposed"
+    | "blurred"
+    | "low-resolution"
+    | "framing";
 }
 
 type FaceDetectorCtor = new (opts?: object) => {
@@ -29,22 +37,62 @@ function loadImage(src: string) {
  */
 export async function assessQuality(dataUrl: string): Promise<QualityReport> {
   const img = await loadImage(dataUrl);
-  const scale = 160 / Math.max(img.width, img.height);
-  const w = Math.max(1, Math.round(img.width * scale));
-  const h = Math.max(1, Math.round(img.height * scale));
+  let faces: number | null = null;
+  let framingPoor = false;
+  let crop = { x: 0, y: 0, width: img.width, height: img.height };
+  const FD = (globalThis as unknown as { FaceDetector?: FaceDetectorCtor }).FaceDetector;
+  if (FD) {
+    try {
+      const found = await new FD({ fastMode: true }).detect(img);
+      faces = found.length;
+      if (found.length === 1) {
+        const { x, y, width, height } = found[0].boundingBox;
+        const clipped =
+          x < -img.width * 0.02 ||
+          y < -img.height * 0.02 ||
+          x + width > img.width * 1.02 ||
+          y + height > img.height * 1.02;
+        framingPoor =
+          clipped ||
+          width < img.width * 0.22 ||
+          height < img.height * 0.28 ||
+          Math.abs((x + width / 2) / img.width - 0.5) > 0.2 ||
+          Math.abs((y + height / 2) / img.height - 0.5) > 0.23;
+        if (!framingPoor) {
+          const left = Math.max(0, x);
+          const top = Math.max(0, y);
+          crop = {
+            x: left,
+            y: top,
+            width: Math.min(img.width, x + width) - left,
+            height: Math.min(img.height, y + height) - top,
+          };
+        }
+      }
+    } catch {
+      faces = null;
+    }
+  }
+  const scale = Math.min(1, 320 / Math.max(crop.width, crop.height));
+  const w = Math.max(1, Math.round(crop.width * scale));
+  const h = Math.max(1, Math.round(crop.height * scale));
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
   const ctx = c.getContext("2d");
   if (!ctx) throw new Error("Image quality checks require a canvas.");
-  ctx.drawImage(img, 0, 0, w, h);
+  ctx.drawImage(img, crop.x, crop.y, crop.width, crop.height, 0, 0, w, h);
   const { data } = ctx.getImageData(0, 0, w, h);
   const lum = new Float32Array(w * h);
   let total = 0;
+  let dark = 0;
+  let clipped = 0;
   for (let i = 0; i < w * h; i++) {
     const l = 0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2];
     lum[i] = l;
     total += l;
+    if (l <= 24) dark++;
+    if (l >= 248) clipped++;
   }
   const brightness = total / (w * h);
   let lap = 0;
@@ -60,13 +108,18 @@ export async function assessQuality(dataUrl: string): Promise<QualityReport> {
   const sharp = n > 0 ? Math.sqrt(lap / n) : 0;
 
   const lighting =
-    brightness < 45
+    dark / lum.length > 0.65
       ? { status: "fail" as const, note: "Too dark — face a window or soft light." }
-      : brightness < 80
-        ? { status: "warn" as const, note: "A little dim. Brighter, even light helps." }
-        : brightness > 220
-          ? { status: "warn" as const, note: "Very bright — avoid direct overhead light." }
-          : { status: "pass" as const, note: "Even, well-lit image." };
+      : clipped / lum.length > 0.55
+        ? {
+            status: "fail" as const,
+            note: "Highlights are clipped. Move out of direct light and retake.",
+          }
+        : brightness < 70
+          ? { status: "warn" as const, note: "A little dim. Brighter, even light helps." }
+          : brightness > 220
+            ? { status: "warn" as const, note: "Very bright — avoid direct overhead light." }
+            : { status: "pass" as const, note: "No strong exposure problem detected." };
   const focus =
     sharp < 4
       ? { status: "fail" as const, note: "Image looks blurry. Hold steady and retake." }
@@ -74,36 +127,49 @@ export async function assessQuality(dataUrl: string): Promise<QualityReport> {
         ? { status: "warn" as const, note: "Slightly soft focus." }
         : { status: "pass" as const, note: "Sharp and in focus." };
 
-  let faces: number | null = null;
-  const FD = (globalThis as unknown as { FaceDetector?: FaceDetectorCtor }).FaceDetector;
-  if (FD) {
-    try {
-      const found = await new FD({ fastMode: true }).detect(img);
-      faces = found.length;
-    } catch {
-      faces = null;
-    }
-  }
   const position =
     faces === null
-      ? { status: "unverified" as const, note: "Demo mode — positioning not automatically verified.", faces }
+      ? {
+          status: "unverified" as const,
+          note: "Automatic face detection is unavailable in this browser.",
+          faces,
+        }
       : faces === 0
         ? { status: "fail" as const, note: "No face detected.", faces }
         : faces > 1
           ? { status: "fail" as const, note: "More than one face detected.", faces }
-          : { status: "pass" as const, note: "One face detected.", faces };
+          : framingPoor
+            ? { status: "fail" as const, note: "Move closer and centre your full face.", faces }
+            : { status: "pass" as const, note: "One face detected near the centre.", faces };
 
-  const blocking =
-    faces === 0 ? "no-face" : faces !== null && faces > 1 ? "multiple-faces" : lighting.status === "fail" ? "too-dark" : null;
+  const blocking: QualityReport["blocking"] =
+    Math.min(img.width, img.height) < 480
+      ? "low-resolution"
+      : faces === 0
+        ? "no-face"
+        : faces !== null && faces > 1
+          ? "multiple-faces"
+          : framingPoor
+            ? "framing"
+            : lighting.status === "fail"
+              ? clipped / lum.length > 0.55
+                ? "overexposed"
+                : "too-dark"
+              : focus.status === "fail"
+                ? "blurred"
+                : null;
 
-  const statuses = [lighting.status, focus.status, position.status];
-  const overall = statuses.includes("fail") ? "poor" : statuses.includes("warn") ? "fair" : "good";
+  // A frontal angle cannot be verified from a bounding box alone.
+  const overall = blocking ? "poor" : "fair";
 
   return {
     lighting: { ...lighting, value: Math.round((brightness / 255) * 100) },
     focus: { ...focus, value: Math.min(100, Math.round(sharp * 7)) },
     position,
-    angle: { status: "unverified", note: "Demo mode — angle will be checked once a vision API is connected." },
+    angle: {
+      status: "unverified",
+      note: "Angle is unverified. Look straight ahead and keep the camera at eye level.",
+    },
     overall,
     blocking,
   };
@@ -112,7 +178,7 @@ export async function assessQuality(dataUrl: string): Promise<QualityReport> {
 /** Demo quality report used for sample scans. */
 export function demoQuality(): QualityReport {
   return {
-    lighting: { status: "pass", value: 62, note: "Even, well-lit image." },
+    lighting: { status: "pass", value: 62, note: "No strong exposure problem detected." },
     focus: { status: "pass", value: 88, note: "Sharp and in focus." },
     position: { status: "pass", note: "One face, well centred.", faces: 1 },
     angle: { status: "pass", note: "Front-facing." },

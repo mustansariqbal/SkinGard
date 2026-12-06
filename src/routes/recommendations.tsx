@@ -12,6 +12,7 @@ import { isCloudConfigured } from "@/integrations/supabase/availability";
 import { useHistory } from "@/lib/skin/history";
 import { inciPriorities, inciSourceUrl, rankInciProducts, SKIN_TYPES } from "@/lib/skin/inci";
 import { inciCatalogueKey, readInciCatalogue } from "@/lib/skin/inci-catalogue";
+import { personalScanSignals } from "@/lib/skin/scan-report";
 import { SIGNALS } from "@/lib/skin/signals";
 
 export const Route = createFileRoute("/recommendations")({
@@ -41,7 +42,7 @@ function RecommendationsPage() {
     enabled: cloudConfigured,
   });
   const scan = scanId ? scans.find(({ id }) => id === scanId) : scans[0];
-  const priorities = inciPriorities(scan?.result.signals, skinType);
+  const priorities = inciPriorities(personalScanSignals(scan?.result), skinType);
   const matches = rankInciProducts(catalogue.data ?? [], priorities, skinType);
   const hasPriorities = Object.keys(priorities).length > 0;
   const offers = useQuery({
@@ -125,8 +126,8 @@ function RecommendationsPage() {
                 : error && !scan
                   ? "Account scan history is unavailable."
                   : scan
-                    ? scan.result.provider === "simulated"
-                      ? "Using demonstration scan scores."
+                    ? scan.result.provider !== "api"
+                      ? "This is a demonstration scan. Choose a skin type for ingredient matches."
                       : "Using your selected scan's available signals."
                     : scanId
                       ? "This scan is unavailable on this device or account."

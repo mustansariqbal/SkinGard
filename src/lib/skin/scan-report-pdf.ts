@@ -1,0 +1,148 @@
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { specialCaptureModes, type ScanReport } from "./scan-report";
+
+const width = 595.28;
+const height = 841.89;
+const margin = 46;
+const contentWidth = width - margin * 2;
+const ink = rgb(0.12, 0.19, 0.17);
+const muted = rgb(0.29, 0.36, 0.34);
+const green = rgb(0.04, 0.37, 0.29);
+
+export async function createScanReportPdf(report: ScanReport): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle("SkinGrad scan report");
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  let page = pdf.addPage([width, height]);
+  let y = height - margin;
+
+  function line(
+    text: string,
+    options: { size?: number; heading?: boolean; color?: typeof ink } = {},
+  ) {
+    const { size = 11, heading = false, color = ink } = options;
+    const font = heading ? bold : regular;
+    const safe = Array.from(text.normalize("NFC").replace(/[–—‑]/g, "-"), (character) => {
+      try {
+        font.encodeText(character);
+        return character;
+      } catch {
+        return "?";
+      }
+    }).join("");
+    const lines: string[] = [];
+    let current = "";
+    for (const word of safe.trim().split(/\s+/)) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (current && font.widthOfTextAtSize(candidate, size) > contentWidth) {
+        lines.push(current);
+        current = "";
+      }
+      if (font.widthOfTextAtSize(word, size) > contentWidth) {
+        for (const character of word) {
+          if (font.widthOfTextAtSize(current + character, size) > contentWidth) {
+            lines.push(current);
+            current = "";
+          }
+          current += character;
+        }
+      } else {
+        current += current ? " " + word : word;
+      }
+    }
+    lines.push(current);
+    for (const value of lines) {
+      if (y < margin + size + 14) {
+        page = pdf.addPage([width, height]);
+        y = height - margin;
+        page.drawText("SkinGrad / Scan report", {
+          x: margin,
+          y,
+          size: 10,
+          font: bold,
+          color: green,
+        });
+        y -= 26;
+      }
+      page.drawText(value, { x: margin, y, size, font, color });
+      y -= size + 5;
+    }
+  }
+
+  function heading(text: string) {
+    y -= 12;
+    if (y < margin + 65) y = margin;
+    line(text, { size: 15, heading: true, color: green });
+  }
+
+  line("SKINGRAD", { size: 11, heading: true, color: green });
+  y -= 12;
+  line(report.sample ? "Demonstration scan report" : "Skin scan report", {
+    size: 25,
+    heading: true,
+  });
+  line(report.dateLabel + " (UK time)", { color: muted });
+  line(report.assessment);
+  heading("Overall grade");
+  line(
+    `${report.overall}/100 - ${report.sample ? "Example score" : "Assessment confidence: " + report.confidence}`,
+    { heading: true },
+  );
+  heading("Skin signal breakdown");
+  const scoreTrackWidth = 68;
+  for (const signal of report.signals) {
+    line(
+      `${signal.label}: ${signal.score === undefined ? signal.grade : `${signal.score}/100 - ${signal.grade}`}`,
+    );
+    if (signal.score !== undefined) {
+      const x = width - margin - scoreTrackWidth;
+      page.drawRectangle({
+        x,
+        y: y + 18,
+        width: scoreTrackWidth,
+        height: 4,
+        color: rgb(0.89, 0.93, 0.91),
+      });
+      if (signal.score > 0)
+        page.drawRectangle({
+          x,
+          y: y + 18,
+          width: (scoreTrackWidth * signal.score) / 100,
+          height: 4,
+          color: green,
+        });
+    }
+  }
+  heading("Capture quality");
+  if (!report.checks.length) line("Capture checks unavailable for this report.", { color: muted });
+  for (const check of report.checks) line(`${check.label} (${check.status}): ${check.note}`);
+  heading("Capture modes");
+  line("Standard light is the reference view for a phone capture.");
+  line(`Dedicated equipment required: ${specialCaptureModes.join(", ")}.`, { color: muted });
+  heading("Suggested products");
+  line(`Selected skin type: ${report.skinType ?? "Not set"}`);
+  line(report.productBasis, { color: muted });
+  if (!report.products.length) line("No ingredient matches are available for these inputs.");
+  for (const { product, reasons, fragrance } of report.products) {
+    y -= 6;
+    line(`${product.name} / ${product.brand}`, { heading: true });
+    for (const reason of reasons) line(`${reason.label}: ${reason.role}`, { color: muted });
+    if (fragrance) line("The label lists fragrance.");
+  }
+  y -= 10;
+  line("For cosmetic guidance only. Ingredient lists do not establish individual suitability.", {
+    color: muted,
+  });
+  const pages = pdf.getPages();
+  pages.forEach((entry, index) =>
+    entry.drawText(`${index + 1} / ${pages.length}`, {
+      x: width - margin - 30,
+      y: 25,
+      font: regular,
+      size: 9,
+      color: muted,
+    }),
+  );
+  return pdf.save();
+}

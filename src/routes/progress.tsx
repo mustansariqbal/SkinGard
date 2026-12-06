@@ -34,9 +34,10 @@ function ProgressPage() {
   const [a, setA] = useState(1);
   const [b, setB] = useState(0);
 
-  const latest = scans[b];
-  const prev = scans[a];
-  const chrono = [...scans].reverse();
+  const measured = scans.filter((scan) => scan.result.provider === "api");
+  const latest = measured[b];
+  const prev = measured[a];
+  const chrono = [...measured].reverse();
 
   useEffect(() => {
     try {
@@ -122,15 +123,15 @@ function ProgressPage() {
               </section>
             )}
 
-            {scans.length > 1 && latest && prev && (
+            {measured.length > 1 && latest && prev && (
               <section className="mt-10">
                 <div className="flex flex-wrap items-center gap-3">
                   <h2 className="font-serif text-3xl"><CmsText field="compare">Compare</CmsText></h2>
-                  <ScanSelect scans={scans} value={a} onChange={setA} label="From" />
-                  <ScanSelect scans={scans} value={b} onChange={setB} label="To" />
+                  <ScanSelect scans={measured} value={a} onChange={setA} label="From" />
+                  <ScanSelect scans={measured} value={b} onChange={setB} label="To" />
                 </div>
                  <div className="mt-6 grid grid-cols-2 gap-4">{[prev, latest].map((scan, i) => <figure key={`${scan.id}-${i}`}><img src={scan.thumbnail} alt={i === 0 ? "Earlier scan" : "Comparison scan"} className="aspect-square w-full max-w-64 rounded-md object-cover" /><figcaption className="mt-2 text-xs text-muted-foreground">{new Date(scan.createdAt).toLocaleDateString()} · {scan.quality?.overall ?? "Unverified"} image quality</figcaption></figure>)}</div>
-                 <label className="mt-5 block text-xs text-muted-foreground">Scan date<input aria-label="Scan date scrubber" type="range" min="0" max={scans.length-1} value={b} onChange={(e)=>setB(Number(e.target.value))} className="mt-2 w-full accent-primary" /></label>
+                 <label className="mt-5 block text-xs text-muted-foreground">Scan date<input aria-label="Scan date scrubber" type="range" min="0" max={measured.length-1} value={b} onChange={(e)=>setB(Number(e.target.value))} className="mt-2 w-full accent-primary" /></label>
                  <ul className="mt-6 grid gap-x-10 gap-y-4 sm:grid-cols-2">
                   {SIGNALS.map((s) => {
                     const current = latest.result.signals[s.key];
@@ -171,7 +172,7 @@ function ProgressPage() {
                     {s.thumbnail ? <img src={s.thumbnail} alt="" className="size-14 rounded-md object-cover" /> : <div className="size-14 rounded-md bg-secondary" />}
                     <Link to="/results/$id" params={{ id: s.id }} className="flex-1 hover:text-primary">
                       <div className="font-medium">{new Date(s.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</div>
-                      <div className="text-xs text-muted-foreground">Confidence: {s.result.confidence}</div>
+                      <div className="text-xs text-muted-foreground">{s.result.provider === "api" ? `Confidence: ${s.result.confidence}` : "Demonstration scan"}</div>
                     </Link>
                     <span className="font-serif text-3xl">{s.result.overall}</span>
                     <Button variant="ghost" size="icon" aria-label="Delete scan" onClick={() => setToDelete(s.id)}><Trash2 /></Button>

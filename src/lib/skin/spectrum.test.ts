@@ -20,6 +20,8 @@ describe("Spectrum demonstration compatibility", () => {
   });
   it("generates twelve bounded, explicitly simulated scores", async () => {
     const result = await simulatedProvider.analyze({ imageDataUrl: "demo-image", quality: { overall: "good" } as QualityReport });
+    const alternate = await simulatedProvider.analyze({ imageDataUrl: "different-photo", quality: { overall: "fair" } as QualityReport });
+    expect(result.signals).toEqual(alternate.signals);
     expect(result.provider).toBe("simulated");
     expect(Object.keys(result.signals)).toHaveLength(12);
     expect(Object.values(result.signals).every((n) => n >= 0 && n <= 100)).toBe(true);

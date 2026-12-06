@@ -7,6 +7,7 @@
  */
 import { SIGNALS, type SignalKey } from "./signals";
 import type { QualityReport } from "./quality";
+import { DEMO_SIGNALS } from "./spectrum";
 
 export interface AnalysisInput {
   imageDataUrl: string;
@@ -54,44 +55,14 @@ export function computeOverall(signals: Partial<Record<SignalKey, number>>): num
   return w ? Math.round(sum / w) : 0;
 }
 
-export function clampScore(n: number) {
-  return Math.max(0, Math.min(100, Math.round(n)));
-}
-
-/** Deterministic seeded PRNG so the same photo yields the same demo result. */
-function seeded(seed: number) {
-  let t = seed >>> 0;
-  return () => {
-    t += 0x6d2b79f5;
-    let r = Math.imul(t ^ (t >>> 15), 1 | t);
-    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
-    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export function hashString(s: string) {
-  let h = 2166136261;
-  const step = Math.max(1, Math.floor(s.length / 4000));
-  for (let i = 0; i < s.length; i += step) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
 export const simulatedProvider: AnalysisProvider = {
   name: "simulated",
-  async analyze({ imageDataUrl, quality }) {
-    await new Promise((r) => setTimeout(r, 400));
-    const rand = seeded(hashString(imageDataUrl));
-    const signals = {} as Record<SignalKey, number>;
-    for (const s of SIGNALS) signals[s.key] = clampScore(48 + rand() * 46);
-    const confidence =
-      quality.overall === "good" ? "high" : quality.overall === "fair" ? "medium" : "low";
+  async analyze({ quality }) {
+    if (quality.blocking) throw new Error("Retake the photo before opening the demo report.");
     return {
-      overall: computeOverall(signals),
-      signals,
-      confidence,
+      overall: computeOverall(DEMO_SIGNALS),
+      signals: { ...DEMO_SIGNALS },
+      confidence: "low",
       provider: "simulated",
       analyzedAt: new Date().toISOString(),
     };

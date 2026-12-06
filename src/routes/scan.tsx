@@ -22,7 +22,7 @@ export const Route = createFileRoute("/scan")({
 type Step = "consent" | "method" | "camera" | "review" | "analyzing" | "error";
 type ErrKind = "denied" | "unsupported" | "upload" | "analysis";
 
-const STAGES = ["Confirming image quality", "Preparing illustrative spectral views", "Reviewing visible skin signals", "Calculating the SkinGrad Score", "Preparing personalised guidance"];
+const STAGES = ["Confirming image quality", "Preparing illustrative spectral views", "Loading example skin signals", "Preparing the sample score", "Preparing personalised guidance"];
 
 function ScanPage() {
   const navigate = useNavigate();
@@ -78,7 +78,7 @@ function ScanPage() {
   };
 
   const analyze = async () => {
-    if (!image || !quality) return;
+    if (!image || !quality || quality.blocking) return;
     setStep("analyzing");
     setStage(0);
     const timer = setInterval(() => setStage((s) => Math.min(STAGES.length - 1, s + 1)), 550);
@@ -115,7 +115,7 @@ function ScanPage() {
           <section className="animate-rise space-y-8">
             <div>
               <h1 className="font-serif text-5xl"><CmsText field="before-we-scan">Before we scan</CmsText></h1>
-              <p className="mt-3 text-muted-foreground">This prototype generates twelve demonstration scores from one photo. It does not capture real spectral, UV or subsurface measurements.</p>
+              <p className="mt-3 text-muted-foreground">SkinGrad checks whether your photo is suitable for capture and generates an example report. Your photo does not determine the demonstration grades.</p>
             </div>
             <ul className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2">
               {["Visible hydration & radiance", "Texture & pores", "Tone evenness & redness", "Fine lines & blemish-prone areas"].map((x) => (
@@ -142,7 +142,7 @@ function ScanPage() {
               <button onClick={() => setStep("camera")} className="group rounded-lg border border-border p-6 text-left transition hover:border-primary">
                 <Camera className="size-7 text-primary" />
                 <div className="mt-6 text-xl font-medium">Open Camera</div>
-                <p className="mt-1 text-sm text-muted-foreground">Guided selfie with live lighting and position prompts. Best results.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Guided selfie with lighting and position instructions.</p>
               </button>
               <button onClick={() => fileRef.current?.click()} className="group rounded-lg border border-border p-6 text-left transition hover:border-primary">
                 <ImageUp className="size-7 text-accent" />
@@ -178,7 +178,7 @@ function ScanPage() {
                   </ul>
                   <div className="flex flex-wrap gap-3">
                     <Button variant="outline" onClick={reset}><RefreshCw /> Retake</Button>
-                    <Button variant="scan" onClick={analyze} disabled={!!quality.blocking}>Continue to analysis</Button>
+                    <Button variant="scan" onClick={analyze} disabled={!!quality.blocking}>Open demo report</Button>
                   </div>
                 </>
               )}
@@ -328,11 +328,14 @@ function CameraStep({ onCapture, onError, onBack }: { onCapture: (d: string) => 
 }
 
 function QualityBanner({ q }: { q: QualityReport }) {
-  if (q.focus.status === "fail") return <Banner icon={RefreshCw} tone="warn" t="Your photo looks blurred" d="Hold steady and retake for a clearer image." />;
+  if (q.blocking === "blurred") return <Banner icon={RefreshCw} tone="fail" t="Your photo looks blurred" d="Hold steady and retake for a clearer image." />;
+  if (q.blocking === "low-resolution") return <Banner icon={ImageUp} tone="fail" t="Image resolution is too low" d="Use a photo at least 480 pixels wide and 480 pixels tall." />;
+  if (q.blocking === "overexposed") return <Banner icon={Sun} tone="fail" t="Image is overexposed" d="Use soft light and retake the photo." />;
+  if (q.blocking === "framing") return <Banner icon={ScanFace} tone="fail" t="Centre your face" d="Move closer and keep your entire face inside the guide." />;
   if (q.blocking === "no-face") return <Banner icon={CircleHelp} tone="fail" t="No face detected" d="Make sure your whole face is visible and centred, then retake." />;
   if (q.blocking === "multiple-faces") return <Banner icon={Users} tone="fail" t="More than one face" d="Please scan one person at a time." />;
   if (q.blocking === "too-dark") return <Banner icon={Sun} tone="fail" t="Image is too dark" d="Face a window or soft lamp and retake for more consistent appearance." />;
-  if (q.overall === "fair") return <Banner icon={AlertTriangle} tone="warn" t="Usable, but could be better" d="You can continue — results may be less consistent. A retake in better light may help." />;
+  if (q.overall === "fair") return <Banner icon={AlertTriangle} tone="warn" t="Usable, but could be better" d="Check that your whole face is front-facing and evenly lit before continuing." />;
   return <Banner icon={Check} tone="pass" t="Looks great" d="Your photo is ready for analysis." />;
 }
 

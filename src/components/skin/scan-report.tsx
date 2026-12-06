@@ -1,0 +1,152 @@
+import { useState } from "react";
+import { Download, ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SignalBar } from "@/components/skin/ui";
+import { inciSourceUrl } from "@/lib/skin/inci";
+import type { ScanReport } from "@/lib/skin/scan-report";
+
+export function ScanReportBody({
+  report,
+  matchesLoading,
+  matchesError,
+}: {
+  report: ScanReport;
+  matchesLoading?: boolean;
+  matchesError?: boolean;
+}) {
+  return (
+    <div className="space-y-7">
+      <section>
+        <h3 className="font-serif text-2xl">Skin signal breakdown</h3>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          {report.signals.map(({ key, label, score, grade, explanation }) => (
+            <li key={key} className="rounded-lg border p-3">
+              <details>
+                <summary className="cursor-pointer text-sm font-medium">
+                  {label} · {score === undefined ? grade : `${score}/100 · ${grade}`}
+                </summary>
+                <p className="mt-2 text-sm text-muted-foreground">{explanation}</p>
+              </details>
+              {score !== undefined && <SignalBar value={score} className="mt-2" />}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h3 className="font-serif text-2xl">Capture quality</h3>
+        {report.checks.length ? (
+          <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+            {report.checks.map(({ label, status, note }) => (
+              <div key={label} className="rounded-lg border p-3">
+                <dt className="font-medium capitalize">
+                  {label} · {status}
+                </dt>
+                <dd className="mt-1 text-muted-foreground">{note}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Capture checks unavailable for this report.
+          </p>
+        )}
+      </section>
+      <section>
+        <h3 className="font-serif text-2xl">Suggested products</h3>
+        <p className="mt-2 text-sm">Selected skin type: {report.skinType ?? "Not set"}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{report.productBasis}</p>
+        {matchesLoading && (
+          <p role="status" className="mt-3 text-sm">
+            Loading product matches…
+          </p>
+        )}
+        {matchesError && (
+          <p role="alert" className="mt-3 text-sm">
+            Could not load ingredient matches. Refresh to retry.
+          </p>
+        )}
+        {!matchesLoading && !matchesError && !report.products.length && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            No ingredient matches are available for these inputs.
+          </p>
+        )}
+        <ul className="mt-3 grid gap-3 md:grid-cols-2">
+          {report.products.map(({ product, reasons, fragrance }) => {
+            const url = inciSourceUrl(product.source_url);
+            return (
+              <li key={product.id} className="rounded-lg border p-4">
+                <p className="text-sm text-muted-foreground">
+                  {product.brand} · {product.kind}
+                </p>
+                <h4 className="font-medium">{product.name}</h4>
+                <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                  {reasons.map(({ label, role }) => (
+                    <li key={label}>
+                      <strong>{label}</strong> · {role}
+                    </li>
+                  ))}
+                </ul>
+                {fragrance && <p className="mt-2 text-sm text-warn">The label lists fragrance.</p>}
+                {url && (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 inline-flex items-center gap-1.5 text-sm text-primary underline"
+                  >
+                    View ingredient source <ExternalLink className="size-3" />
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+export function DownloadScanReport({
+  report,
+  disabled,
+}: {
+  report: ScanReport;
+  disabled?: boolean;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  async function download() {
+    setBusy(true);
+    setError(false);
+    try {
+      const { createScanReportPdf } = await import("@/lib/skin/scan-report-pdf");
+      const bytes = await createScanReportPdf(report);
+      const url = URL.createObjectURL(
+        new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `skingrad-report-${report.id}.pdf`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div>
+      <Button type="button" variant="outline" onClick={download} disabled={disabled || busy}>
+        <Download /> {busy ? "Preparing PDF…" : "Download PDF"}
+      </Button>
+      {error && (
+        <p role="alert" className="mt-1 text-sm">
+          Could not generate your PDF. Try again.
+        </p>
+      )}
+    </div>
+  );
+}

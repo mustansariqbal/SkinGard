@@ -61,7 +61,7 @@ export async function saveScan(scan: StoredScan, queryClient: QueryClient): Prom
     return scan.id;
   }
   await queryClient.invalidateQueries({ queryKey: ["scans", user.id] });
-  void recordOptedInInsight(user.id, scan).catch(() => {
+  if (scan.result.provider === "api") void recordOptedInInsight(user.id, scan).catch(() => {
     // Optional sharing must not turn a saved scan into a failed scan.
   });
   return data.id;
