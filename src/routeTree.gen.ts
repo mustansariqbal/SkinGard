@@ -15,6 +15,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CmsLoginRouteImport } from './routes/cms-login'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DemoRouteImport } from './routes/demo'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProductsRouteImport } from './routes/products'
@@ -23,6 +24,7 @@ import { Route as ProgressRouteImport } from './routes/progress'
 import { Route as RecommendationsRouteImport } from './routes/recommendations'
 import { Route as ScanRouteImport } from './routes/scan'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as ApiAnalyzeRouteImport } from './routes/api/analyze'
 import { Route as ResultsIdRouteImport } from './routes/results.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -53,6 +55,11 @@ const CmsLoginRoute = CmsLoginRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DemoRoute = DemoRouteImport.update({
+  id: '/demo',
+  path: '/demo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FaqRoute = FaqRouteImport.update({
@@ -95,6 +102,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAnalyzeRoute = ApiAnalyzeRouteImport.update({
+  id: '/api/analyze',
+  path: '/api/analyze',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResultsIdRoute = ResultsIdRouteImport.update({
   id: '/results/$id',
   path: '/results/$id',
@@ -108,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/cms-login': typeof CmsLoginRoute
   '/contact': typeof ContactRoute
+  '/demo': typeof DemoRoute
   '/faq': typeof FaqRoute
   '/privacy': typeof PrivacyRoute
   '/products': typeof ProductsRoute
@@ -116,6 +129,7 @@ export interface FileRoutesByFullPath {
   '/recommendations': typeof RecommendationsRoute
   '/scan': typeof ScanRoute
   '/terms': typeof TermsRoute
+  '/api/analyze': typeof ApiAnalyzeRoute
   '/results/$id': typeof ResultsIdRoute
 }
 export interface FileRoutesByTo {
@@ -125,6 +139,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/cms-login': typeof CmsLoginRoute
   '/contact': typeof ContactRoute
+  '/demo': typeof DemoRoute
   '/faq': typeof FaqRoute
   '/privacy': typeof PrivacyRoute
   '/products': typeof ProductsRoute
@@ -133,6 +148,7 @@ export interface FileRoutesByTo {
   '/recommendations': typeof RecommendationsRoute
   '/scan': typeof ScanRoute
   '/terms': typeof TermsRoute
+  '/api/analyze': typeof ApiAnalyzeRoute
   '/results/$id': typeof ResultsIdRoute
 }
 export interface FileRoutesById {
@@ -143,6 +159,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/cms-login': typeof CmsLoginRoute
   '/contact': typeof ContactRoute
+  '/demo': typeof DemoRoute
   '/faq': typeof FaqRoute
   '/privacy': typeof PrivacyRoute
   '/products': typeof ProductsRoute
@@ -151,6 +168,7 @@ export interface FileRoutesById {
   '/recommendations': typeof RecommendationsRoute
   '/scan': typeof ScanRoute
   '/terms': typeof TermsRoute
+  '/api/analyze': typeof ApiAnalyzeRoute
   '/results/$id': typeof ResultsIdRoute
 }
 export interface FileRouteTypes {
@@ -162,6 +180,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/cms-login'
     | '/contact'
+    | '/demo'
     | '/faq'
     | '/privacy'
     | '/products'
@@ -170,6 +189,7 @@ export interface FileRouteTypes {
     | '/recommendations'
     | '/scan'
     | '/terms'
+    | '/api/analyze'
     | '/results/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -179,6 +199,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/cms-login'
     | '/contact'
+    | '/demo'
     | '/faq'
     | '/privacy'
     | '/products'
@@ -187,6 +208,7 @@ export interface FileRouteTypes {
     | '/recommendations'
     | '/scan'
     | '/terms'
+    | '/api/analyze'
     | '/results/$id'
   id:
     | '__root__'
@@ -196,6 +218,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/cms-login'
     | '/contact'
+    | '/demo'
     | '/faq'
     | '/privacy'
     | '/products'
@@ -204,6 +227,7 @@ export interface FileRouteTypes {
     | '/recommendations'
     | '/scan'
     | '/terms'
+    | '/api/analyze'
     | '/results/$id'
   fileRoutesById: FileRoutesById
 }
@@ -214,6 +238,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   CmsLoginRoute: typeof CmsLoginRoute
   ContactRoute: typeof ContactRoute
+  DemoRoute: typeof DemoRoute
   FaqRoute: typeof FaqRoute
   PrivacyRoute: typeof PrivacyRoute
   ProductsRoute: typeof ProductsRoute
@@ -222,6 +247,7 @@ export interface RootRouteChildren {
   RecommendationsRoute: typeof RecommendationsRoute
   ScanRoute: typeof ScanRoute
   TermsRoute: typeof TermsRoute
+  ApiAnalyzeRoute: typeof ApiAnalyzeRoute
   ResultsIdRoute: typeof ResultsIdRoute
 }
 
@@ -267,6 +293,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/demo': {
+      id: '/demo'
+      path: '/demo'
+      fullPath: '/demo'
+      preLoaderRoute: typeof DemoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/faq': {
@@ -325,6 +358,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/analyze': {
+      id: '/api/analyze'
+      path: '/api/analyze'
+      fullPath: '/api/analyze'
+      preLoaderRoute: typeof ApiAnalyzeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/results/$id': {
       id: '/results/$id'
       path: '/results/$id'
@@ -342,6 +382,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   CmsLoginRoute: CmsLoginRoute,
   ContactRoute: ContactRoute,
+  DemoRoute: DemoRoute,
   FaqRoute: FaqRoute,
   PrivacyRoute: PrivacyRoute,
   ProductsRoute: ProductsRoute,
@@ -350,6 +391,7 @@ const rootRouteChildren: RootRouteChildren = {
   RecommendationsRoute: RecommendationsRoute,
   ScanRoute: ScanRoute,
   TermsRoute: TermsRoute,
+  ApiAnalyzeRoute: ApiAnalyzeRoute,
   ResultsIdRoute: ResultsIdRoute,
 }
 export const routeTree = rootRouteImport

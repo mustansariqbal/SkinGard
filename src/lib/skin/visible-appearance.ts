@@ -1,3 +1,4 @@
+import { decomposeRGB, estimateRGBSignals, rgbMetrics } from "@/lib/skinVision";
 import { detectFaceLandmarks } from "./face-landmarker";
 import { assessFaceAngle, assessFacePosition, faceBounds } from "./face-capture";
 import { computeOverall, type AnalysisInput, type AnalysisResult } from "./analysis";
@@ -135,7 +136,14 @@ export async function analyseVisibleFace({
     centre([280, 330, 347, 411]),
   ];
   const { width, height } = canvas;
-  const { data } = ctx.getImageData(0, 0, width, height);
+  const frame = ctx.getImageData(0, 0, width, height);
+  const rgb = decomposeRGB(frame, [...centers, centre([1, 4, 5]), centre([175, 199, 200])].map((center, index) => ({
+    x: center.x / width,
+    y: center.y / height,
+    rx: [0.22, 0.14, 0.14, 0.10, 0.15][index],
+    ry: [0.10, 0.10, 0.10, 0.09, 0.075][index],
+  })));
+  const data = rgb.diffuse;
   const stats = centers.map((p, i) =>
     samplePatch(data, width, height, {
       ...p,
@@ -147,6 +155,7 @@ export async function analyseVisibleFace({
   const strongestTexture = stats.reduce((best, s) => (s.contrast > best.contrast ? s : best));
   const strongestTone = stats.reduce((best, s) => (s.colourSpread > best.colourSpread ? s : best));
   const signals = {
+    ...estimateRGBSignals(rgb),
     texture: scoreContrast(stats.reduce((sum, s) => sum + s.contrast, 0) / stats.length, 7),
     tone: scoreContrast(stats.reduce((sum, s) => sum + s.colourSpread, 0) / stats.length, 8),
   };
@@ -172,6 +181,7 @@ export async function analyseVisibleFace({
         : null;
   const evidence: AppearanceEvidence = {
     version: 1,
+    rgb: rgbMetrics(rgb),
     skinType,
     skinTypeReason:
       skinType === "Oily"
@@ -190,7 +200,7 @@ export async function analyseVisibleFace({
   return {
     overall: computeOverall(signals),
     signals,
-    confidence: quality.overall === "good" ? "medium" : "low",
+    confidence: quality.rgbQuality?.confidence === "High" ? "high" : "medium",
     provider: "on-device",
     analyzedAt: new Date().toISOString(),
     photo: canvas.toDataURL("image/jpeg", 0.88),

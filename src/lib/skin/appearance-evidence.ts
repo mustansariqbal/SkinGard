@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { rgbMetricSchema, visionProvider, visionSignalKey } from "./vision-schema";
 
 export const facialRegions = ["Forehead", "Left cheek", "Right cheek"] as const;
 const coordinate = z.number().min(0).max(1);
@@ -17,6 +18,9 @@ export const appearanceEvidenceSchema = z.object({
   skinType: photoSkinType.optional(),
   skinTypeReason: z.string().max(240).optional(),
   photos: z.array(captureEvidence).min(1).max(3).optional(),
+  vision: visionProvider.optional(),
+  visionSignals: z.array(visionSignalKey).max(12).optional(),
+  rgb: rgbMetricSchema.optional(),
   markers: z
     .array(
       z.object({

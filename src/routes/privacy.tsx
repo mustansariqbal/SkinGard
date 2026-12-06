@@ -39,6 +39,12 @@ const sections: ReadingSection[] = [
           share it on that scan.
         </p>
         <p>
+          Temporary previews in the demonstration stay in your browser and are cleared when you
+          leave the page. If optional vision analysis is configured and you enable it for an account
+          scan, SkinGrad sends the cropped face from the final capture to the provider named on the
+          consent screen for additional cosmetic estimates.
+        </p>
+        <p>
           SkinGrad keeps your selected skin preference and saved products with your account.
           Purchase records supplied by partners can include an order reference, purchase date,
           product, quantity, amount and status. Professional enquiries include the contact details
@@ -69,11 +75,18 @@ const sections: ReadingSection[] = [
     id: "choices",
     title: "Your choices and retention",
     content: (
+      <>
       <p>
         Delete individual reports from <Link to="/progress">My scans</Link>. Clearing browser
         storage removes legacy device-only history but does not remove account scans. For account
         deletion or other privacy requests, contact <SupportContact />.
       </p>
+      <p>
+        If you opt in under My scans, future texture and tone scores increment research totals in
+        score bands. Those totals contain no individual reports, images, account identifiers or
+        timestamps. Turning the setting off stops future contributions.
+      </p>
+      </>
     ),
   },
 ];

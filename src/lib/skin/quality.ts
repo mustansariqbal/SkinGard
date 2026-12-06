@@ -1,3 +1,4 @@
+import { decomposeRGB, captureConfidence } from "@/lib/skinVision";
 import type { AppearanceEvidence } from "./appearance-evidence";
 import { assessFaceAngle, assessFacePosition, faceBounds, type FaceBounds } from "./face-capture";
 
@@ -10,6 +11,7 @@ export interface QualityReport {
   angle: { status: CheckStatus; note: string };
   overall: "good" | "fair" | "poor";
   evidence?: AppearanceEvidence;
+  rgbQuality?: { confidence: "High" | "Medium" | "Demo"; imbalance: number; glareCoverage: number };
   report_photo_shared?: boolean;
   blocking:
     | null
@@ -78,35 +80,13 @@ export async function assessQuality(dataUrl: string): Promise<QualityReport> {
   const ctx = c.getContext("2d");
   if (!ctx) throw new Error("Image quality checks require a canvas.");
   ctx.drawImage(img, crop.x, crop.y, crop.width, crop.height, 0, 0, w, h);
-  const { data } = ctx.getImageData(0, 0, w, h);
-  const lum = new Float32Array(w * h);
-  let total = 0;
-  let dark = 0;
-  let clipped = 0;
-  for (let i = 0; i < w * h; i++) {
-    const l = 0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2];
-    lum[i] = l;
-    total += l;
-    if (l <= 24) dark++;
-    if (l >= 248) clipped++;
-  }
-  const brightness = total / (w * h);
-  let lap = 0;
-  let n = 0;
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x;
-      const v = 4 * lum[i] - lum[i - 1] - lum[i + 1] - lum[i - w] - lum[i + w];
-      lap += v * v;
-      n++;
-    }
-  }
-  const sharp = n > 0 ? Math.sqrt(lap / n) : 0;
+  const metrics = decomposeRGB(ctx.getImageData(0, 0, w, h));
+  const { brightness, dark, clipped, sharpness: sharp, imbalance, glareCoverage } = metrics;
 
   const lighting =
-    dark / lum.length > 0.65
+    dark > 0.65
       ? { status: "fail" as const, note: "Too dark — face a window or soft light." }
-      : clipped / lum.length > 0.55
+      : clipped > 0.55
         ? {
             status: "fail" as const,
             note: "Highlights are clipped. Move out of direct light and retake.",
@@ -115,7 +95,11 @@ export async function assessQuality(dataUrl: string): Promise<QualityReport> {
           ? { status: "warn" as const, note: "A little dim. Brighter, even light helps." }
           : brightness > 220
             ? { status: "warn" as const, note: "Very bright — avoid direct overhead light." }
-            : { status: "pass" as const, note: "No strong exposure problem detected." };
+            : imbalance > 0.14
+              ? { status: "warn" as const, note: "Uneven light across the face. Use soft light from the front." }
+              : glareCoverage > 0.06
+                ? { status: "warn" as const, note: "Strong glare visible. Turn off the flash and move away from direct light." }
+                : { status: "pass" as const, note: "No strong exposure problem detected." };
   const focus =
     sharp < 4
       ? { status: "fail" as const, note: "Image looks blurry. Hold steady and retake." }
@@ -132,7 +116,7 @@ export async function assessQuality(dataUrl: string): Promise<QualityReport> {
         : position.status === "fail"
           ? "framing"
           : lighting.status === "fail"
-            ? clipped / lum.length > 0.55
+            ? clipped > 0.55
               ? "overexposed"
               : "too-dark"
             : focus.status === "fail"
@@ -150,6 +134,11 @@ export async function assessQuality(dataUrl: string): Promise<QualityReport> {
     position,
     angle,
     overall,
+    rgbQuality: {
+      confidence: captureConfidence(metrics, !blocking && position.status === "pass" && angle.status === "pass"),
+      imbalance,
+      glareCoverage,
+    },
     blocking,
   };
 }

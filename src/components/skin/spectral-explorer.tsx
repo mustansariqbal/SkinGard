@@ -1,28 +1,95 @@
 import { CmsText } from "@/components/cms/published-content";
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { buildLens, decomposeRGB, type LensMode } from "@/lib/skinVision";
 import { Eye, Info, Layers, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SPECTRUM_MODES } from "@/lib/skin/spectrum";
 import portrait from "@/assets/face-hero.jpg";
 import { cn } from "@/lib/utils";
 
-export function SpectralFace({ image, modeId, intensity = 55, compare = 0 }: { image: string; modeId: string; intensity?: number; compare?: number }) {
-  const mode = SPECTRUM_MODES.find((m) => m.id === modeId) ?? SPECTRUM_MODES[0];
-  const eyes = modeId === "fineLines";
-  return <div className={cn("relative aspect-[4/5] overflow-hidden bg-secondary", mode.color)}>
-    <img src={image} alt="Standard-light skin image with illustrative analysis overlay" className="absolute inset-0 h-full w-full object-cover" />
-    <div className="absolute inset-0 transition-opacity duration-200" style={{ opacity: modeId === "standard" ? 0 : intensity / 100 }}>
-      <img src={image} alt="" className={cn("absolute inset-0 h-full w-full object-cover", modeId === "uv" ? "spectral-image-uv" : modeId === "pigmentation" || modeId === "spots" ? "spectral-image-gold" : "spectral-image-texture")} />
-      <svg viewBox="0 0 100 125" className="spectral-overlay absolute inset-0 h-full w-full" aria-hidden="true">
-        <ellipse cx="50" cy={eyes ? 25 : 72} rx={eyes ? 24 : 17} ry={eyes ? 5 : 13} fill="currentColor" opacity=".3" />
-        <ellipse cx="29" cy={eyes ? 48 : 61} rx="10" ry={eyes ? 4 : 14} fill="currentColor" opacity=".4" />
-        <ellipse cx="71" cy={eyes ? 48 : 61} rx="10" ry={eyes ? 4 : 14} fill="currentColor" opacity=".4" />
-        {Array.from({length: 20},(_,i) => <circle key={i} cx={25+(i%5)*12} cy={48+Math.floor(i/5)*9} r={modeId === "pores" ? .8 : 1.4} fill="currentColor" opacity=".7" />)}
-      </svg>
+const lensModes: Record<string, LensMode> = {
+  standard: "standard", cross: "cross", parallel: "texture", uv: "uv", wood: "wood",
+  redness: "redness", pigmentation: "pigmentation", spots: "pigmentation", tone: "pigmentation",
+  oilBalance: "shine", hydration: "shine", radiance: "shine", blemish: "pigmentation",
+};
+
+type CanvasLayers = { source: HTMLCanvasElement; pixels: ImageData; decomposition: ReturnType<typeof decomposeRGB> };
+
+export function SpectralFace({ image, modeId, intensity = 55, compare = 0, onCompare }:
+  { image: string; modeId: string; intensity?: number; compare?: number; onCompare?: (value: number) => void }) {
+  const [layers, setLayers] = useState<CanvasLayers>();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setLayers(undefined);
+    const input = new Image();
+    input.src = image;
+    void input.decode().then(() => {
+      if (cancelled) return;
+      const source = document.createElement("canvas");
+      const scale = Math.min(1, 440 / Math.max(input.width, input.height));
+      source.width = Math.max(1, Math.round(input.width * scale));
+      source.height = Math.max(1, Math.round(input.height * scale));
+      const context = source.getContext("2d", { willReadFrequently: true });
+      if (!context) return;
+      context.drawImage(input, 0, 0, source.width, source.height);
+      const pixels = context.getImageData(0, 0, source.width, source.height);
+      setLayers({ source, pixels, decomposition: decomposeRGB(pixels) });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [image]);
+
+  const mode = lensModes[modeId] ?? "texture";
+  const overlay = useMemo(() => {
+    if (!layers || mode === "standard") return;
+    const { width, height } = layers.pixels;
+    const filtered = document.createElement("canvas");
+    filtered.width = width;
+    filtered.height = height;
+    const context = filtered.getContext("2d");
+    if (!context) return;
+    const frame = context.createImageData(width, height);
+    frame.data.set(buildLens(layers.pixels, layers.decomposition, mode));
+    context.putImageData(frame, 0, 0);
+    return filtered;
+  }, [layers, mode]);
+
+  useEffect(() => {
+    if (!layers || !canvas.current) return;
+    const target = canvas.current;
+    const context = target.getContext("2d");
+    if (!context) return;
+    const { width, height } = layers.source;
+    target.width = width;
+    target.height = height;
+    context.drawImage(layers.source, 0, 0);
+    if (!overlay || compare >= 100) return;
+    const split = width * compare / 100;
+    context.save();
+    context.beginPath();
+    context.rect(split, 0, width - split, height);
+    context.clip();
+    context.globalAlpha = intensity / 100;
+    context.drawImage(overlay, 0, 0);
+    context.restore();
+    if (compare > 0) {
+      context.fillStyle = "#fff";
+      context.fillRect(split, 0, Math.max(1, width / 230), height);
+    }
+  }, [layers, overlay, compare, intensity]);
+
+  return (
+    <div className="relative overflow-hidden rounded-lg bg-secondary">
+      {layers ? <canvas ref={canvas} className="block max-h-[520px] w-full object-contain" role="img"
+        aria-label={mode === "standard" ? "Standard-light skin photo" : "RGB photo with simulated imaging view"} /> :
+        <img src={image} alt="Standard-light skin photo" className="block max-h-[520px] w-full object-contain" />}
+      {onCompare && mode !== "standard" && <label className="absolute inset-x-3 bottom-3 grid rounded-md bg-background/90 px-3 py-2 text-xs text-foreground shadow">
+        Before and after split · {compare}%
+        <input type="range" step="1" min="0" max="100" value={compare} onChange={(event) => onCompare(Number(event.target.value))}
+          aria-label="Compare with standard light" className="w-full accent-primary" />
+      </label>}
     </div>
-    <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ clipPath: `inset(0 ${100-compare}% 0 0)` }} />
-    {compare > 0 && compare < 100 && <div className="absolute inset-y-0 w-px bg-card" style={{ left: `${compare}%` }} />}
-  </div>;
+  );
 }
 
 export function SpectralExplorer() {

@@ -11,10 +11,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { SiteFooter, SiteHeader } from "@/components/skin/site-chrome";
 import { SignalBar } from "@/components/skin/ui";
+import { ResearchPreference } from "@/components/skin/research-preference";
 import { SIGNALS } from "@/lib/skin/signals";
 import { useDeleteScan, useHistory, useMoveDeviceScans } from "@/lib/skin/history";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
+import { isCloudConfigured } from "@/integrations/supabase/availability";
 import { CMS_ORIGIN } from "@/lib/skin/site-origins";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +32,7 @@ function ProgressPage() {
   const moveScans = useMoveDeviceScans();
   const { user, isAdmin } = useAuth();
   const del = useDeleteScan();
+  const configured = isCloudConfigured();
   const [toDelete, setToDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [reminder, setReminder] = useState<number | null>(null);
@@ -40,6 +43,15 @@ function ProgressPage() {
   const latest = measured[b];
   const prev = measured[a];
   const chrono = [...measured].reverse();
+  const change = latest && prev && latest.id !== prev.id
+    ? SIGNALS.flatMap(({ key, label }) => {
+        const current = latest.result.signals[key];
+        const previous = prev.result.signals[key];
+        return current === undefined || previous === undefined || current === previous
+          ? []
+          : [{ label, difference: current - previous }];
+      }).sort((first, second) => Math.abs(second.difference) - Math.abs(first.difference))[0]
+    : undefined;
 
   useEffect(() => {
     try {
@@ -95,18 +107,19 @@ function ProgressPage() {
             {isAdmin && <Button asChild variant="outline"><a href={CMS_ORIGIN}>Admin dashboard</a></Button>}
             {user ? (
               <Button variant="ghost" onClick={() => supabase.auth.signOut()}><LogOut /> Sign out</Button>
-            ) : (
+            ) : configured ? (
               <Button asChild variant="outline"><Link to="/auth">Sign in to sync</Link></Button>
-            )}
-            <Button asChild variant="scan"><Link to="/scan"><ScanFace /> New scan</Link></Button>
+            ) : null}
+            <Button asChild variant="scan"><Link to={configured ? "/scan" : "/demo"}><ScanFace /> New scan</Link></Button>
           </div>
         </div>
 
         <div className="mt-6 flex items-start gap-3 rounded-md border border-border p-4 text-sm text-muted-foreground">
           {signedIn ? <Cloud className="mt-0.5 size-4 shrink-0 text-primary" /> : <Smartphone className="mt-0.5 size-4 shrink-0 text-accent" />}
-          {signedIn ? `${user?.email ? `Signed in as ${user.email}. ` : "Signed in. "}New scans are saved to your account.` : "You're not signed in — scans are saved on this device only. Sign in to keep your history across devices."}
+          {signedIn ? `${user?.email ? `Signed in as ${user.email}. ` : "Signed in. "}New scans are saved to your account.` : configured ? "Sign in with a registered account to save new scans." : "This installation saves reports on this device when you choose to keep them."}
         </div>
 
+        {signedIn && user && <ResearchPreference key={user.id} userId={user.id} />}
         {signedIn && deviceScanCount > 0 && (
           <section aria-label="Guest scans on this device" className="mt-4 rounded-md border border-border p-4 text-sm">
             <p>{deviceScanCount} guest {deviceScanCount === 1 ? "scan is" : "scans are"} saved on this device. Move them only if they belong to you.</p>
@@ -125,7 +138,7 @@ function ProgressPage() {
           <div className="py-24 text-center">
             <h2 className="font-serif text-3xl"><CmsText field="no-scans-yet">No scans yet</CmsText></h2>
             <p className="mt-2 text-muted-foreground"><CmsText field="your-first-scan-sets-the-baseline">Your first scan sets the baseline for tracking progress.</CmsText></p>
-            <Button asChild variant="scan" className="mt-6"><Link to="/scan">Start your first scan</Link></Button>
+            <Button asChild variant="scan" className="mt-6"><Link to={configured ? "/scan" : "/demo"}>Start your first scan</Link></Button>
           </div>
         ) : (
           <>
@@ -143,7 +156,8 @@ function ProgressPage() {
                   <ScanSelect scans={measured} value={a} onChange={setA} label="From" />
                   <ScanSelect scans={measured} value={b} onChange={setB} label="To" />
                 </div>
-                 <div className="mt-6 grid grid-cols-2 gap-4">{[prev, latest].map((scan, i) => <figure key={`${scan.id}-${i}`}><img src={scan.thumbnail} alt={i === 0 ? "Earlier scan" : "Comparison scan"} className="aspect-square w-full max-w-64 rounded-md object-cover" /><figcaption className="mt-2 text-xs text-muted-foreground">{new Date(scan.createdAt).toLocaleDateString()} · {scan.quality?.overall ?? "Unverified"} image quality</figcaption></figure>)}</div>
+                 <div className="mt-6 grid grid-cols-2 gap-4">{[prev, latest].map((scan, i) => <figure key={`${scan.id}-${i}`}>{scan.thumbnail ? <img src={scan.thumbnail} alt={i === 0 ? "Starting scan" : "Comparison scan"} className="aspect-square w-full max-w-64 rounded-md bg-secondary object-contain" /> : <p className="text-sm text-muted-foreground">Photo unavailable</p>}<figcaption className="mt-2 text-xs text-muted-foreground">{new Date(scan.createdAt).toLocaleDateString()} · {scan.quality?.overall ?? "Unverified"} image quality</figcaption></figure>)}</div>
+                 {change && <p className="mt-4 text-sm"><strong>Largest recorded difference</strong> · {change.label} is {Math.abs(change.difference)} points {change.difference > 0 ? "higher" : "lower"} in the comparison scan. Look for the same pattern in photos with similar lighting and angle.</p>}
                  <label className="mt-5 block text-xs text-muted-foreground">Scan date<input aria-label="Scan date scrubber" type="range" min="0" max={measured.length-1} value={b} onChange={(e)=>setB(Number(e.target.value))} className="mt-2 w-full accent-primary" /></label>
                  <ul className="mt-6 grid gap-x-10 gap-y-4 sm:grid-cols-2">
                   {SIGNALS.map((s) => {

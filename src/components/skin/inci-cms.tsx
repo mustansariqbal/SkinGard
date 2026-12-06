@@ -86,6 +86,7 @@ function ProductEditor({
     const field = (name: string) => String(form.get(name) ?? "").trim();
     const source = inciSourceUrl(field("source"));
     const inci = field("inci");
+    const slot = field("routine_slot");
 
     if (
       !source ||
@@ -111,6 +112,7 @@ function ProductEditor({
       source_url: source,
       reviewed_on: field("reviewed"),
       status: field("status"),
+      routine_slot: slot === "am" || slot === "pm" ? slot : "both",
     };
     setSaving(true);
     try {
@@ -189,6 +191,14 @@ function ProductEditor({
             maxLength={60}
             required
           />
+        </label>
+        <label className="grid gap-1.5 text-sm font-medium">
+          Routine slot
+          <select name="routine_slot" defaultValue={record?.routine_slot ?? "both"} className={selectClass}>
+            <option value="both">Morning or evening</option>
+            <option value="am">Morning</option>
+            <option value="pm">Evening</option>
+          </select>
         </label>
         <label className="grid gap-1.5 text-sm font-medium">
           Label reviewed on

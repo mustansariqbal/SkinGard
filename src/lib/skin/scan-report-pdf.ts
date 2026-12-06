@@ -122,6 +122,7 @@ export async function createScanReportPdf(report: ScanReport, photo?: string): P
     }
   }
   heading("Skin signal breakdown");
+  if (report.summary) line(report.summary, { color: muted });
   const scoreTrackWidth = 68;
   for (const signal of report.signals) {
     if (y < margin + 78) y = margin;
@@ -156,6 +157,10 @@ export async function createScanReportPdf(report: ScanReport, photo?: string): P
     y -= 5;
   }
   heading("Capture quality");
+  if (report.evidence?.rgb) {
+    const { confidence, glareCoverage, imbalance } = report.evidence.rgb;
+    line(`RGB confidence: ${confidence}. Glare coverage: ${Math.round(glareCoverage * 100)}%. Left/right lighting difference: ${Math.round(imbalance * 100)}%.`);
+  }
   if (!report.checks.length) line("Capture checks unavailable for this report.", { color: muted });
   for (const check of report.checks) line(`${check.label} (${check.status}): ${check.note}`);
   heading("Capture modes");

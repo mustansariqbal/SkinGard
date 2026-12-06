@@ -3,6 +3,7 @@ import type { SignalKey } from "./signals";
 export const SPECTRUM_MODES = [
   { id: "standard", label: "Standard Light", color: "mode-teal", description: "A natural-light reference for visible skin appearance.", specialist: false },
   { id: "cross", label: "Cross-Polarized Light", color: "mode-teal", description: "Controlled polarised illumination explores colour patterns with compatible hardware.", specialist: true },
+  { id: "parallel", label: "Parallel / Texture", color: "mode-teal", description: "A contrast preview inspired by parallel-polarised imaging.", specialist: true },
   { id: "uv", label: "UV Light", color: "mode-uv", description: "Specialist UV illumination visualises fluorescence patterns, not medical conditions.", specialist: true },
   { id: "wood", label: "Wood’s Light", color: "mode-wood", description: "A specialist view of pigment appearance, requiring dedicated illumination.", specialist: true },
   { id: "redness", label: "Visible Redness Map", color: "mode-coral", description: "Highlights illustrative cheek and nose colour patterns.", specialist: false },

@@ -50,13 +50,14 @@ export function ScoreRing({
           const a = (i / ticks.length) * Math.PI * 2;
           const r1 = size / 2 - 1;
           const r2 = size / 2 - 5;
+          const coordinate = (offset: number) => (size / 2 + offset).toFixed(4);
           return (
             <line
               key={i}
-              x1={size / 2 + Math.cos(a) * r1}
-              y1={size / 2 + Math.sin(a) * r1}
-              x2={size / 2 + Math.cos(a) * r2}
-              y2={size / 2 + Math.sin(a) * r2}
+              x1={coordinate(Math.cos(a) * r1)}
+              y1={coordinate(Math.sin(a) * r1)}
+              x2={coordinate(Math.cos(a) * r2)}
+              y2={coordinate(Math.sin(a) * r2)}
               stroke="var(--border)"
               strokeWidth={1}
             />

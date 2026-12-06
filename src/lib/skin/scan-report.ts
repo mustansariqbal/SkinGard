@@ -3,6 +3,7 @@ import type { SkinPref } from "./catalog";
 import { inciPriorities, rankInciProducts, type InciProduct } from "./inci";
 import { z } from "zod";
 import { SIGNALS, band, bandLabel, type SignalKey } from "./signals";
+import { rgbGradeNotes } from "../skinVision";
 
 export type ScanReportInput = {
   id: string;
@@ -70,7 +71,9 @@ export function makeScanReport(
           : sample
             ? `Example: ${observations[band(score)]}`
             : ((key === "texture" || key === "tone" ? evidence?.[key] : undefined) ??
-              "Based on the recorded photo score."),
+              (evidence?.vision && (!evidence.visionSignals || evidence.visionSignals.includes(key))
+                ? `${evidence.vision} photo estimate. ${rgbGradeNotes[key]}`
+                : evidence?.rgb ? `RGB appearance estimate. ${rgbGradeNotes[key]}` : "Based on the recorded photo score.")),
       supportiveIngredients: score === undefined ? [] : ingredientFamilies,
       score,
       grade: score === undefined ? "Unmeasured" : bandLabel(score),
@@ -78,16 +81,25 @@ export function makeScanReport(
   });
   const priorities = reportPriorities(scan, matchedSkinType);
   const products = rankInciProducts(catalogue, priorities, matchedSkinType).slice(0, 6);
+  const focus = signals
+    .filter(({ score }) => score !== undefined && score < 80)
+    .sort((first, second) => first.score! - second.score!)
+    .slice(0, 2)
+    .map(({ label }) => label.toLowerCase())
+    .join(" and ");
 
   return {
     ...scan,
     sample,
     onDevice,
     evidence,
+    summary: sample ? undefined : focus
+      ? `Start with ${focus} when exploring ingredients. Capture light and camera angle can change how these signals look, so compare with a scan taken in similar conditions.`
+      : "The available photo scores show few visible areas to prioritise. Keep the lighting and camera angle similar when comparing future scans.",
     overallExplanation: sample
       ? "This score combines the example signal grades."
       : onDevice
-        ? `This index combines texture and tone estimates from ${evidence?.captures ?? 1} ${evidence?.captures === 1 || !evidence?.captures ? "photo" : "photos"} on an internal 0–100 scale.`
+        ? `This index combines ${evidence?.rgb ? "visible RGB appearance" : "texture and tone"} estimates from ${evidence?.captures ?? 1} ${evidence?.captures === 1 || !evidence?.captures ? "photo" : "photos"}${evidence?.vision ? ` with additional visible estimates from ${evidence.vision} on the final photo` : ""} on an internal 0–100 scale.`
         : "This score combines the available graded signals.",
     signals,
     products,
@@ -100,7 +112,9 @@ export function makeScanReport(
     assessment: sample
       ? "Demonstration report. Example scores do not measure your skin."
       : onDevice
-        ? "SkinGrad photo analysis (beta). Estimates visible texture and tone in this photo. Lighting and camera conditions can affect the results."
+        ? evidence?.rgb
+          ? "SkinGrad RGB analysis (beta). Scores are estimates of visible cosmetic appearance. Light, camera, glare and makeup affect the results."
+          : "SkinGrad photo analysis (beta). Estimates visible texture and tone in this photo. Lighting and camera conditions can affect the results."
         : "Cosmetic assessment of visible appearance. Image conditions can affect the results.",
     productBasis: sample
       ? "Suggestions use your selected skin type and published ingredient lists. Example scores are excluded."

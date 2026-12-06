@@ -10,15 +10,17 @@ export function ReportPhoto({
   photo,
   evidence,
   interactive = false,
+  initialSignal = "all",
 }: {
   photo: string;
   evidence?: AppearanceEvidence;
   interactive?: boolean;
+  initialSignal?: keyof typeof markerStyles | "all";
 }) {
   const markings = evidence?.markers ?? [];
   const [opacity, setOpacity] = useState(100);
   const [showOriginal, setShowOriginal] = useState(false);
-  const [selectedSignal, setSelectedSignal] = useState<keyof typeof markerStyles | "all">("all");
+  const [selectedSignal, setSelectedSignal] = useState<keyof typeof markerStyles | "all">(initialSignal);
   const availableSignals = [...new Set(markings.map(({ signal }) => signal))];
   const visibleMarkings = markings.filter(
     ({ signal }) => selectedSignal === "all" || signal === selectedSignal,
@@ -56,7 +58,7 @@ export function ReportPhoto({
             "Standard-light photo"
           ) : (
             <ul className="space-y-1">
-              {markings.map(({ signal, region }) => (
+              {visibleMarkings.map(({ signal, region }) => (
                 <li key={signal + region}>
                   <span
                     className="mr-2 inline-block size-2 rounded-full"

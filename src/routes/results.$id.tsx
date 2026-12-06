@@ -9,14 +9,14 @@ import { SiteFooter, SiteHeader } from "@/components/skin/site-chrome";
 import { Disclaimer, ScoreRing } from "@/components/skin/ui";
 import { bandLabel } from "@/lib/skin/signals";
 import { useScan } from "@/lib/skin/history";
-import { ReportPhoto } from "@/components/skin/report-photo";
+import { AnalysisDashboard } from "@/components/skin/analysis-dashboard";
 import { DownloadScanReport, ScanReportBody } from "@/components/skin/scan-report";
 import { useAuth } from "@/hooks/use-auth";
 import { useRecommendationSkinType } from "@/lib/skin/account-products";
 import { isCloudConfigured } from "@/integrations/supabase/availability";
 import { inciCatalogueKey, readInciCatalogue } from "@/lib/skin/inci-catalogue";
 import { SKIN_TYPES } from "@/lib/skin/inci";
-import { makeScanReport, specialCaptureModes } from "@/lib/skin/scan-report";
+import { makeScanReport } from "@/lib/skin/scan-report";
 
 export const Route = createFileRoute("/results/$id")({
   ...cmsRoute(
@@ -41,7 +41,7 @@ function ResultsPage() {
     enabled: configured && !!scan,
   });
 
-  if (!authLoading && (!user || user.is_anonymous)) {
+  if (configured && !authLoading && (!user || user.is_anonymous)) {
     return (
       <Shell>
         <div className="px-5 py-24 text-center">
@@ -161,36 +161,12 @@ function ResultsPage() {
             ))}
           </select>
         </label>}
+        {scan.thumbnail && <AnalysisDashboard key={scan.id} image={scan.thumbnail} report={report} />}
         <ScanReportBody
           report={report}
           matchesLoading={matchesLoading}
           matchesError={matchesError}
         />
-        <section aria-labelledby="capture-views">
-          <h2 id="capture-views" className="font-serif text-2xl">
-            Capture views
-          </h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(160px,256px)_1fr]">
-            {scan.thumbnail && <ReportPhoto photo={scan.thumbnail} evidence={report.evidence} interactive />}
-            <div className="rounded-lg border bg-card p-4">
-              <p className="text-sm text-muted-foreground">
-                {report.evidence
-                  ? "The outlines mark the sampled areas that contributed most to these photo estimates."
-                  : "The standard-light preview shows the saved photo where available."}
-              </p>
-              <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                {specialCaptureModes.map((mode) => (
-                  <li key={mode} className="rounded-md border px-3 py-2">
-                    {mode}
-                    <span className="block text-xs text-muted-foreground">
-                      Requires dedicated equipment
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
         <Disclaimer />
         <div className="flex flex-wrap gap-3">
           <Button asChild variant="outline">

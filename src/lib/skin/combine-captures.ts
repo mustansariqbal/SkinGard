@@ -1,3 +1,4 @@
+import { SIGNALS } from "./signals";
 import { computeOverall, type AnalysisResult } from "./analysis";
 import type { AppearanceEvidence } from "./appearance-evidence";
 
@@ -22,7 +23,7 @@ export function combineCaptures(captures: readonly AnalysisResult[], reference: 
       : [{ skinType: evidence?.skinType ?? null, texture: signals.texture, tone: signals.tone }],
   );
   const signals: AnalysisResult["signals"] = {};
-  for (const key of ["texture", "tone"] as const) {
+  for (const { key } of SIGNALS) {
     const values = captures.flatMap(({ signals }) =>
       signals[key] === undefined ? [] : [signals[key]],
     );

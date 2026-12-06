@@ -17,6 +17,10 @@ export function ScanReportBody({
 }) {
   return (
     <div className="space-y-7">
+      {report.summary && <section className="rounded-lg border bg-card p-4">
+        <h3 className="font-serif text-2xl">What to focus on</h3>
+        <p className="mt-2 text-sm text-muted-foreground">{report.summary}</p>
+      </section>}
       <section>
         <h3 className="font-serif text-2xl">Skin signal breakdown</h3>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -40,6 +44,15 @@ export function ScanReportBody({
       </section>
       <section>
         <h3 className="font-serif text-2xl">Capture quality</h3>
+        {report.evidence?.rgb && <details className="mt-3 rounded-lg border p-3 text-sm">
+          <summary className="cursor-pointer font-medium">RGB image metrics · {report.evidence.rgb.confidence} confidence</summary>
+          <p className="mt-2 text-muted-foreground">Glare coverage {Math.round(report.evidence.rgb.glareCoverage * 100)}% · Left/right lighting difference {Math.round(report.evidence.rgb.imbalance * 100)}%</p>
+          <p className="mt-2 text-muted-foreground">Use even, soft light. Turn off the flash and photograph bare skin when practical.</p>
+          <div className="mt-2 overflow-x-auto"><table className="min-w-full text-left text-xs">
+            <thead><tr>{["Zone", "Redness", "Pigment contrast", "Texture", "Shine"].map((label) => <th key={label} scope="col" className="p-2">{label}</th>)}</tr></thead>
+            <tbody>{report.evidence.rgb.zones.map(({ zone, redness, pigment, texture, shine }) => <tr key={zone} className="border-t"><th scope="row" className="p-2 font-medium">{zone}</th>{[redness, pigment, texture, shine].map((value, index) => <td key={index} className="p-2">{Math.round(value * 100)}%</td>)}</tr>)}</tbody>
+          </table></div>
+        </details>}
         {report.checks.length ? (
           <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
             {report.checks.map(({ label, status, note }) => (

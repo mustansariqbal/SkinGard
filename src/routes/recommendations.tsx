@@ -15,6 +15,7 @@ import { inciSourceUrl, rankInciProducts, SKIN_TYPES } from "@/lib/skin/inci";
 import { inciCatalogueKey, readInciCatalogue } from "@/lib/skin/inci-catalogue";
 import { reportPriorities } from "@/lib/skin/scan-report";
 import { SIGNALS } from "@/lib/skin/signals";
+import { RoutineBuilder } from "@/components/skin/routine-builder";
 
 export const Route = createFileRoute("/recommendations")({
   validateSearch: (search: Record<string, unknown>): { scan?: string } => {
@@ -241,6 +242,7 @@ function RecommendationsPage() {
             European Commission cosmetic ingredient reference
           </a>
         </section>
+      {catalogue.isSuccess && catalogue.data.length > 0 && <RoutineBuilder catalogue={catalogue.data} />}
       <CmsSections /></main>
       <SiteFooter />
     </>

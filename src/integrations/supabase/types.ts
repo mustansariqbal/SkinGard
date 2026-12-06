@@ -18,6 +18,7 @@ type InciProductRecord = {
   reviewed_on: string
   status: string
   updated_at: string
+  routine_slot?: "am" | "pm" | "both"
 }
 
 type OperationTable<Row, RequiredFields extends keyof Row = keyof Row> = {

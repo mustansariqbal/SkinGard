@@ -71,6 +71,13 @@
       "when": 1796574029532,
       "tag": "0009_registered_scan_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796576267000,
+      "tag": "0010_cosmetic_research_and_routine_slots",
+      "breakpoints": true
     }
   ]
 }

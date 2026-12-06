@@ -1,7 +1,7 @@
 import { CmsSections, CmsText } from "@/components/cms/published-content";
 import { cmsRoute } from "@/lib/cms/route";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -29,6 +29,8 @@ import { getAnalysisProvider, type AnalysisResult } from "@/lib/skin/analysis";
 import { useAuth } from "@/hooks/use-auth";
 import { isMeasuredAnalysis } from "@/lib/skin/appearance-evidence";
 import { saveScan } from "@/lib/skin/history";
+import { addVisionEstimates } from "@/lib/skin/vision-client";
+import { visionProvider } from "@/lib/skin/vision-schema";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/scan")({
@@ -62,6 +64,18 @@ function ScanPage() {
   const [recaptureCount, setRecaptureCount] = useState(0);
   const analysisProvider = getAnalysisProvider();
   const signedIn = !!user && !user.is_anonymous;
+  const [visionConsent, setVisionConsent] = useState<string>();
+  const vision = useQuery({
+    queryKey: ["vision-provider"],
+    enabled: signedIn,
+    queryFn: async () => {
+      const response = await fetch("/api/analyze");
+      if (!response.ok) return null;
+      const data = await response.json();
+      return visionProvider.safeParse(data?.provider).data ?? null;
+    },
+  });
+  const visionChoice = user && vision.data ? `${user.id}:${vision.data}` : undefined;
   const [sharePhoto, setSharePhoto] = useState(false);
   const [step, setStep] = useState<Step>("consent");
   const [consent, setConsent] = useState(false);
@@ -161,7 +175,10 @@ function ScanPage() {
           setStep("method");
           return;
         }
-        const { photo, evidence, ...savedResult } = combined;
+        const enriched = visionChoice && visionConsent === visionChoice && vision.data && scanOwner.current
+          ? await addVisionEstimates(combined, vision.data, scanOwner.current).catch(() => combined)
+          : combined;
+        const { photo, evidence, ...savedResult } = enriched;
         pendingSave.current = {
           id: scanId,
           createdAt: result.analyzedAt,
@@ -221,6 +238,7 @@ function ScanPage() {
                 </Button>
               </div>
             )}
+            <Button asChild variant="outline"><Link to="/demo">Try a sample or temporary photo preview</Link></Button>
             {signedIn && (
               <>
                 <label className="flex items-start gap-3 rounded-lg border border-border p-4">
@@ -248,6 +266,11 @@ function ScanPage() {
                   Include my cropped face preview in reports viewed or downloaded by authorised
                   SkinGrad CRM staff.
                 </label>
+                {vision.data && <label className="flex items-start gap-3 rounded-lg border border-border p-4 text-sm">
+                  <input type="checkbox" className="mt-1 size-4 accent-primary" checked={!!visionChoice && visionConsent === visionChoice}
+                    onChange={(event) => setVisionConsent(event.target.checked ? visionChoice : undefined)} />
+                  Send the cropped face from my final capture to {vision.data} for additional cosmetic estimates (optional).
+                </label>}
                 <Disclaimer />
                 <CmsSections />
                 <Button
@@ -334,6 +357,9 @@ function ScanPage() {
               ) : (
                 <>
                   <QualityBanner q={quality} />
+                  {quality.rgbQuality && <p className="text-sm text-muted-foreground">
+                    Capture confidence · {quality.rgbQuality.confidence}. Use soft, even light and avoid flash or glare. Photograph bare skin when practical.
+                  </p>}
                   <ul className="divide-y divide-border border-y border-border">
                     <QRow
                       label="Lighting"
@@ -356,6 +382,9 @@ function ScanPage() {
                     <Button variant="outline" onClick={reset}>
                       <RefreshCw /> Retake
                     </Button>
+                    {(quality.blocking || quality.position.status !== "pass" || quality.angle.status !== "pass") && (
+                      <Button asChild variant="ghost"><Link to="/demo">Explore a photo in demo mode</Link></Button>
+                    )}
                     <Button
                       variant="scan"
                       onClick={analyze}
