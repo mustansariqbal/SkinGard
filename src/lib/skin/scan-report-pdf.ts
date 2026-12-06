@@ -163,6 +163,13 @@ export async function createScanReportPdf(report: ScanReport, photo?: string): P
   }
   if (!report.checks.length) line("Capture checks unavailable for this report.", { color: muted });
   for (const check of report.checks) line(`${check.label} (${check.status}): ${check.note}`);
+  if (report.evidence?.rgb?.zones.length) {
+    heading("RGB appearance by facial zone");
+    for (const { zone, redness, pigment, texture, shine } of report.evidence.rgb.zones) {
+      const percent = (value: number) => `${Math.round(value * 100)}%`;
+      line(`${zone}: redness ${percent(redness)}, pigment contrast ${percent(pigment)}, texture ${percent(texture)}, shine ${percent(shine)}.`, { color: muted });
+    }
+  }
   heading("Capture modes");
   line("Standard light is the reference view for a phone capture.");
   line(`Dedicated equipment required: ${specialCaptureModes.join(", ")}.`, { color: muted });
