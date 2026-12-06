@@ -155,6 +155,24 @@ export function ScanReportBody({
           </ul>
         )}
         <p className="mt-1 text-sm text-muted-foreground">{report.productBasis}</p>
+        {report.sunburnAdvice && (
+          <div className="mt-3 rounded-md border bg-secondary/40 p-3 text-sm text-muted-foreground">
+            <p>
+              {report.sunburnAdvice.text}{" "}
+              <a
+                href={report.sunburnAdvice.url}
+                className="text-primary underline"
+                target="_blank"
+                rel="noreferrer"
+              >
+                NHS sunburn guidance
+              </a>
+            </p>
+            {report.sunburnAdvice.petrolatum && (
+              <p className="mt-1">{report.sunburnAdvice.petrolatum}</p>
+            )}
+          </div>
+        )}
         {matchesLoading && (
           <p role="status" className="mt-3 text-sm">
             Loading product matches…

@@ -2,7 +2,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFImage } from "pdf-lib";
 import { buildLens, decomposeRGB } from "../skinVision";
 import { describeCaptureEvidence } from "./appearance-evidence";
 import { reportLenses, reportOverview } from "./report-presentation";
-import { specialCaptureModes, type ScanReport } from "./scan-report";
+import { colourFindingsLimit, specialCaptureModes, type ScanReport } from "./scan-report";
 import { bandLabel } from "./signals";
 
 const width = 841.89;
@@ -333,6 +333,21 @@ export async function createScanReportPdf(report: ScanReport, photo?: string): P
   }
 
   y = section("Twelve signals", "Skin-signal breakdown");
+  if (report.colourFindings.length) {
+    y = write("Visible redness, pigmentation and dark spots", margin, y, {
+      size: 15,
+      font: bold,
+      color: teal,
+    });
+    for (const { key, label, score, grade, description, region } of report.colourFindings) {
+      y = write(`${label} · ${score}/100 · ${grade}`, margin, y - 1, { size: 10, font: bold });
+      const location =
+        region && key !== "spots" ? ` Strongest contrast among sampled zones: ${region}.` : "";
+      y = write(description + location, margin, y, { size: 9, color: muted });
+    }
+    y = write(colourFindingsLimit, margin, y - 2, { size: 9, color: muted });
+    y -= 11;
+  }
   if (report.summary) y = write(report.summary, margin, y, { size: 9, color: muted });
   y -= 5;
   for (const signal of report.signals) {
@@ -351,15 +366,21 @@ export async function createScanReportPdf(report: ScanReport, photo?: string): P
     });
     const ingredientsEnd = signal.supportiveIngredients.length
       ? write(`Ingredient families · ${signal.supportiveIngredients.join(", ")}`, 522, detailY, {
-        size: 8,
-        color: teal,
-      })
+          size: 8,
+          color: teal,
+        })
       : detailY;
     y = Math.min(noteEnd, ingredientsEnd);
   }
 
   y = section("Ingredient-led skincare", "Your matched routine");
   y = write(report.productBasis, margin, y, { color: muted });
+  if (report.sunburnAdvice) {
+    y = write(report.sunburnAdvice.text, margin, y - 3, { size: 9, color: muted });
+    if (report.sunburnAdvice.petrolatum)
+      y = write(report.sunburnAdvice.petrolatum, margin, y, { size: 9, color: muted });
+    y = write(report.sunburnAdvice.url, margin, y, { size: 9, color: teal });
+  }
   y = write(
     `${report.onDevice ? "Photo-estimated skin type" : "Selected skin type"} · ${report.skinType ?? (report.onDevice ? "Uncertain" : "Not set")}`,
     margin,

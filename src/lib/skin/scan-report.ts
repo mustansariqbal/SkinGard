@@ -5,6 +5,35 @@ import { z } from "zod";
 import { SIGNALS, band, bandLabel, type SignalKey } from "./signals";
 import { rgbGradeNotes } from "../skinVision";
 
+const colourSignals = [
+  {
+    key: "redness",
+    label: "Visible redness",
+    metric: "redness",
+    description: "Compares red colour with nearby skin in the same photo.",
+  },
+  {
+    key: "pigmentation",
+    label: "Uneven pigmentation",
+    metric: "pigment",
+    description: "Estimates how much darker areas contrast with surrounding skin.",
+  },
+  {
+    key: "spots",
+    label: "Dark spot appearance",
+    metric: "pigment",
+    description: "Uses the same dark-contrast evidence to flag spot-like appearance. This does not count or locate individual spots.",
+  },
+] as const;
+
+export const colourFindingsLimit =
+  "These scores describe visible colour and contrast. A photo cannot confirm sunburn or determine the cause of darker marks.";
+export const sunburnGuidance = {
+  url: "https://www.nhs.uk/conditions/sunburn/",
+  text: "If skin feels hot, sore or is peeling after sun exposure, check NHS sunburn guidance before using products suggested here.",
+  petrolatum: "NHS guidance advises against using petroleum jelly on sunburnt skin.",
+};
+
 export type ScanReportInput = {
   id: string;
   date: string;
@@ -81,6 +110,22 @@ export function makeScanReport(
   });
   const priorities = reportPriorities(scan, matchedSkinType);
   const products = rankInciProducts(catalogue, priorities, matchedSkinType).slice(0, 6);
+  const colourFindings = sample ? [] : colourSignals.flatMap(({ key, label, metric, description }) => {
+    const signal = signals.find((item) => item.key === key);
+    if (signal?.score === undefined) return [];
+    const zones = evidence?.rgb?.zones ?? [];
+    const peak = Math.max(0, ...zones.map((zone) => zone[metric]));
+    const region = peak > 0 ? zones.filter((zone) => zone[metric] === peak).map((zone) => zone.zone.toLowerCase()).join(", ") : undefined;
+    return [{ key, label, score: signal.score, grade: signal.grade, description, region }];
+  });
+  const sunburnAdvice = colourFindings.some(({ key, score }) => key === "redness" && band(score) === "low")
+    ? {
+      ...sunburnGuidance,
+      petrolatum: products.some(({ product }) => /\b(?:petrolatum|petroleum jelly)\b/i.test(product.inci))
+        ? sunburnGuidance.petrolatum
+        : undefined,
+    }
+    : undefined;
   const focus = signals
     .filter(({ score }) => score !== undefined && score < 80)
     .sort((first, second) => first.score! - second.score!)
@@ -93,6 +138,8 @@ export function makeScanReport(
     sample,
     onDevice,
     evidence,
+    colourFindings,
+    sunburnAdvice,
     summary: sample ? undefined : focus
       ? `Start with ${focus} when exploring ingredients. Capture light and camera angle can change how these signals look, so compare with a scan taken in similar conditions.`
       : "The available photo scores show few visible areas to prioritise. Keep the lighting and camera angle similar when comparing future scans.",

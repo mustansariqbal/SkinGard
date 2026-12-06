@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { reportLenses, reportOverview } from "@/lib/skin/report-presentation";
-import type { ScanReport } from "@/lib/skin/scan-report";
+import { colourFindingsLimit, type ScanReport } from "@/lib/skin/scan-report";
 import { bandLabel } from "@/lib/skin/signals";
 import { ReportPhoto } from "./report-photo";
 import { SpectralFace } from "./spectral-explorer";
@@ -109,6 +109,32 @@ export function ReportOverview({
           ))}
         </ul>
       </div>
+      {report.colourFindings.length > 0 && (
+        <section
+          aria-label="Visible redness, pigmentation and dark spots"
+          className="rounded-lg border bg-card p-4 sm:p-5"
+        >
+          <h3 className="text-2xl">Visible redness, pigmentation and dark spots</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Lower scores indicate stronger visible variation in these cosmetic signals.
+          </p>
+          <ul className="mt-4 grid gap-3 md:grid-cols-3">
+            {report.colourFindings.map(({ key, label, score, grade, description, region }) => (
+              <li key={key} className="rounded-md border bg-background p-3">
+                <h4 className="font-medium">{label}</h4>
+                <p className="mt-1 text-sm tabular-nums">
+                  <strong>{score}/100</strong> · {grade}
+                </p>
+                <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+                {region && key !== "spots" && (
+                  <p className="mt-2 text-sm">Strongest contrast among sampled zones · {region}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm text-muted-foreground">{colourFindingsLimit}</p>
+        </section>
+      )}
     </section>
   );
 }
