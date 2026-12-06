@@ -4,7 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ScanFace } from "lucide-react";
 import { useProductFavourites, useRecommendationSkinType } from "@/lib/skin/account-products";
-import { supabase } from "@/integrations/supabase/client";
+import { usePartnerOffers } from "@/lib/skin/partner-offers";
 import { formatAmount } from "@/lib/cms/operations/partner-data";
 import { SiteFooter, SiteHeader } from "@/components/skin/site-chrome";
 import { Button } from "@/components/ui/button";
@@ -45,15 +45,7 @@ function RecommendationsPage() {
   const priorities = inciPriorities(personalScanSignals(scan?.result), skinType);
   const matches = rankInciProducts(catalogue.data ?? [], priorities, skinType);
   const hasPriorities = Object.keys(priorities).length > 0;
-  const offers = useQuery({
-    queryKey: ["partner-offers"],
-    enabled: cloudConfigured && matches.length > 0,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("partner_offers").select("*").order("partner_name");
-      if (error) throw error;
-      return data;
-    },
-  });
+  const offers = usePartnerOffers(cloudConfigured && matches.length > 0);
 
   return (
     <>

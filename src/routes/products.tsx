@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Bookmark, BookmarkCheck, ExternalLink, GitCompare, Moon, ScanFace, SlidersHorizontal, Sun, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/skin/site-chrome";
+import { PartnerProducts } from "@/components/skin/partner-products";
 import { RoutineBuilder } from "@/components/skin/routine-builder";
 import { ProductImage } from "@/components/skin/ui";
 import { BRAND_MAP, INGREDIENTS, INGREDIENT_MAP, matchProducts, type Category, type Product, type SkinPref } from "@/lib/skin/catalog";
@@ -23,7 +24,7 @@ const PREFS: SkinPref[] = ["Dry", "Oily", "Combination", "Sensitive", "Normal"];
 
 function ProductsPage() {
   const { scans, userId, authLoading } = useHistory();
-  const latest = scans[0] ?? null;
+  const latest = scans.find((scan) => scan.result.provider === "api");
   const { saved, busy: favouritesBusy, failed: favouritesFailed, toggle: toggleFavourite } = useProductFavourites(userId, authLoading, "catalogue");
   const [routine, setRoutine] = useState<"all" | "am" | "pm">("all");
   const [cat, setCat] = useState<Category | "">("");
@@ -38,7 +39,7 @@ function ProductsPage() {
   const [showFilters, setShowFilters] = useState(false);
 
   const list = useMemo(() => {
-    return matchProducts(latest?.result.provider === "api" ? latest.result.signals : null).filter(({ product: p }) =>
+    return matchProducts(latest?.result.signals ?? null).filter(({ product: p }) =>
       (routine === "all" || p.routine === routine || p.routine === "both") &&
       (!cat || p.category === cat) && (!pref || p.prefs.includes(pref)) && (!ing || p.ingredients.includes(ing)) &&
       p.price <= maxPrice && (!ff || p.fragranceFree) && (!vegan || p.vegan) && (!cf || p.crueltyFree) && (!savedOnly || saved.includes(p.id)),
@@ -68,6 +69,7 @@ function ProductsPage() {
 
         {favouritesFailed && <p role="alert" className="mt-4 text-sm text-destructive">Account favourites could not sync. Try again after refreshing.</p>}
         <Button asChild variant="outline" className="mt-6"><Link to="/recommendations">Match products by full ingredient list</Link></Button>
+        <PartnerProducts />
         <RoutineBuilder />
         <div className="mt-8 flex flex-wrap items-center gap-3 border-y border-border py-4">
           <div className="flex rounded-md border border-border p-1">
