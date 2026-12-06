@@ -1,10 +1,4 @@
-/**
- * Skin analysis provider boundary.
- *
- * The app only talks to `getAnalysisProvider()`. Today it returns a simulated
- * provider. To connect a real skin analysis API, implement `AnalysisProvider`
- * (e.g. calling a server function) and return it here — no UI changes needed.
- */
+/** Analysis providers are selected separately from the demonstration shown in the CRM. */
 import { SIGNALS, type SignalKey } from "./signals";
 import type { QualityReport } from "./quality";
 import { DEMO_SIGNALS } from "./spectrum";
@@ -69,6 +63,7 @@ export const simulatedProvider: AnalysisProvider = {
   },
 };
 
-export function getAnalysisProvider(): AnalysisProvider {
-  return simulatedProvider;
+export function getAnalysisProvider(): AnalysisProvider | undefined {
+  // Customer reports require a validated skin-analysis service.
+  return undefined;
 }

@@ -69,7 +69,7 @@ function AuthPage() {
         {!configured ? (
           <div className="mt-10 space-y-4">
             <h1 className="font-serif text-4xl"><CmsText field="sign-in-unavailable">Sign-in unavailable</CmsText></h1>
-            <p className="text-muted-foreground"><CmsText field="you-can-still-try-a-demo">You can still try a demo scan and view results saved on this device.</CmsText></p>
+            <p className="text-muted-foreground">Sign-in is temporarily unavailable. Try again later to access saved reports.</p>
             <Button asChild><Link to="/progress">View my scans</Link></Button>
           </div>
         ) : sent ? (

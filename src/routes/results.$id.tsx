@@ -40,7 +40,23 @@ function ResultsPage() {
     enabled: configured && !!scan,
   });
 
-  if (loading)
+  if (!authLoading && (!user || user.is_anonymous)) {
+    return (
+      <Shell>
+        <div className="px-5 py-24 text-center">
+          <h1 className="font-serif text-4xl">Sign in to view your report</h1>
+          <p className="mt-3 text-muted-foreground">
+            Reports are available to the account that saved the scan.
+          </p>
+          <Button asChild variant="scan" className="mt-5">
+            <Link to="/auth">Sign in</Link>
+          </Button>
+        </div>
+      </Shell>
+    );
+  }
+
+  if (authLoading || loading)
     return (
       <Shell>
         <p className="py-32 text-center text-muted-foreground">
@@ -66,6 +82,22 @@ function ResultsPage() {
         </div>
       </Shell>
     );
+
+  if (scan.result.provider !== "api") {
+    return (
+      <Shell>
+        <div className="px-5 py-24 text-center">
+          <h1 className="font-serif text-4xl">No skin assessment for this scan</h1>
+          <p className="mt-3 text-muted-foreground">
+            This scan was saved during demonstration testing.
+          </p>
+          <Button asChild variant="outline" className="mt-5">
+            <Link to="/progress">My scans</Link>
+          </Button>
+        </div>
+      </Shell>
+    );
+  }
 
   const report = makeScanReport(
     { ...scan.result, date: scan.createdAt, id: scan.id, quality: scan.quality },

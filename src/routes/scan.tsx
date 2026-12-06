@@ -23,7 +23,7 @@ export const Route = createFileRoute("/scan")({
 type Step = "consent" | "method" | "camera" | "review" | "analyzing" | "error";
 type ErrKind = "denied" | "unsupported" | "upload" | "analysis";
 
-const STAGES = ["Confirming image quality", "Preparing illustrative spectral views", "Loading example skin signals", "Preparing the sample score", "Preparing personalised guidance"];
+const STAGES = ["Confirming image quality", "Analysing visible skin signals", "Preparing the report"];
 
 function ScanPage() {
   const navigate = useNavigate();
@@ -31,6 +31,9 @@ function ScanPage() {
   const { user, loading: authLoading } = useAuth();
   const uploadId = useRef<string | null>(null);
   const scanOwner = useRef<string | null>(null);
+  const analysisProvider = getAnalysisProvider();
+  const signedIn = !!user && !user.is_anonymous;
+  const reportsAvailable = analysisProvider?.name === "api";
   const [step, setStep] = useState<Step>("consent");
   const [consent, setConsent] = useState(false);
   const [image, setImage] = useState<string | null>(null);
@@ -84,16 +87,14 @@ function ScanPage() {
   };
 
   const analyze = async () => {
-    if (!image || !quality || quality.blocking || !uploadId.current || authLoading) return;
+    if (!image || !quality || quality.blocking || !uploadId.current || authLoading || !signedIn || !reportsAvailable) return;
     const scanId = uploadId.current;
     setStep("analyzing");
     setStage(0);
     const timer = setInterval(() => setStage((s) => Math.min(STAGES.length - 1, s + 1)), 550);
     try {
-      const [result] = await Promise.all([
-        getAnalysisProvider().analyze({ imageDataUrl: image, quality }),
-        new Promise((r) => setTimeout(r, 2900)),
-      ]);
+      const result = await analysisProvider.analyze({ imageDataUrl: image, quality });
+      if (result.provider !== "api") throw new Error("No measured skin report was returned.");
       const thumbnail = await makeThumbnail(image);
       const id = await saveScan(
         { id: scanId, createdAt: result.analyzedAt, thumbnail, result, quality },
@@ -123,17 +124,13 @@ function ScanPage() {
           <section className="animate-rise space-y-8">
             <div>
               <h1 className="font-serif text-5xl"><CmsText field="before-we-scan">Before we scan</CmsText></h1>
-              <p className="mt-3 text-muted-foreground">SkinGrad checks whether your photo is suitable for capture and generates an example report. Your photo does not determine the demonstration grades.</p>
+              <p className="mt-3 text-muted-foreground">You can check whether your photo is clear, well lit and front-facing. A SkinGrad account is required to receive a skin report.</p>
             </div>
-            <ul className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2">
-              {["Visible hydration & radiance", "Texture & pores", "Tone evenness & redness", "Fine lines & blemish-prone areas"].map((x) => (
-                <li key={x} className="flex items-center gap-3 bg-background p-4 text-sm"><ScanFace className="size-4 text-primary" /> {x}</li>
-              ))}
-            </ul>
+            {!reportsAvailable && <p role="status" className="rounded-md border border-border p-4 text-sm">Skin analysis is currently unavailable. You can check your photo quality now.</p>}
             <label className="flex items-start gap-3 rounded-lg border border-border p-4">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
               <span className="text-sm">
-                I consent to SkinGrad processing my photo to provide cosmetic skin insights. I understand I can delete my scan at any time.{" "}
+                I agree to SkinGrad checking my photo. I can delete reports saved to my account.{" "}
                 <Link to="/privacy" className="text-primary underline underline-offset-4">Privacy information</Link>
               </span>
             </label>
@@ -186,8 +183,13 @@ function ScanPage() {
                   </ul>
                   <div className="flex flex-wrap gap-3">
                     <Button variant="outline" onClick={reset}><RefreshCw /> Retake</Button>
-                    <Button variant="scan" onClick={analyze} disabled={!!quality.blocking || authLoading}>Open demo report</Button>
+                    {!authLoading && !signedIn ? (
+                      <Button asChild variant="scan"><Link to="/auth">Sign in to view reports</Link></Button>
+                    ) : reportsAvailable ? (
+                      <Button variant="scan" onClick={analyze} disabled={!!quality.blocking || authLoading}>Generate skin report</Button>
+                    ) : null}
                   </div>
+                  {!reportsAvailable && <p className="text-sm text-muted-foreground">Photo quality checks are complete. Skin analysis is currently unavailable.</p>}
                 </>
               )}
             </div>
@@ -211,7 +213,7 @@ function ScanPage() {
               ))}
             </ol>
             <SignalBar value={((stage + 1) / STAGES.length) * 100} />
-            <p className="text-xs text-muted-foreground">Demonstration analysis — a real skin analysis service can be connected later.</p>
+
           </section>
         )}
 
