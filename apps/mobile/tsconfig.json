@@ -1,0 +1,14 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "baseUrl": "../..",
+    "paths": {
+      "@/*": ["src/*"],
+      "zod": ["apps/mobile/node_modules/zod"],
+      "pdf-lib": ["apps/mobile/node_modules/pdf-lib"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx"]
+}

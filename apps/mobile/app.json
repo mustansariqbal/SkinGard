@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "SkinGrad",
+    "slug": "skingrad-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "platforms": ["ios", "android"],
+    "userInterfaceStyle": "light",
+    "scheme": "skingrad",
+    "ios": {
+      "bundleIdentifier": "com.skingrad.mobile",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.skingrad.mobile",
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "plugins": [
+      ["expo-camera", {
+        "cameraPermission": "Allow SkinGrad to capture a face photo for your skincare report.",
+        "microphonePermission": false,
+        "recordAudioAndroid": false,
+        "barcodeScannerEnabled": false
+      }],
+      "expo-secure-store"
+    ]
+  }
+}

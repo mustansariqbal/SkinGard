@@ -17,6 +17,7 @@ import { Route as CmsLoginRouteImport } from './routes/cms-login'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as MobileAnalysisRouteImport } from './routes/mobile-analysis'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ProfessionalsRouteImport } from './routes/professionals'
@@ -25,6 +26,7 @@ import { Route as RecommendationsRouteImport } from './routes/recommendations'
 import { Route as ScanRouteImport } from './routes/scan'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ApiAnalyzeRouteImport } from './routes/api/analyze'
+import { Route as ApiMobileConfigRouteImport } from './routes/api/mobile-config'
 import { Route as ResultsIdRouteImport } from './routes/results.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -67,6 +69,11 @@ const FaqRoute = FaqRouteImport.update({
   path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MobileAnalysisRoute = MobileAnalysisRouteImport.update({
+  id: '/mobile-analysis',
+  path: '/mobile-analysis',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
@@ -107,6 +114,11 @@ const ApiAnalyzeRoute = ApiAnalyzeRouteImport.update({
   path: '/api/analyze',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMobileConfigRoute = ApiMobileConfigRouteImport.update({
+  id: '/api/mobile-config',
+  path: '/api/mobile-config',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResultsIdRoute = ResultsIdRouteImport.update({
   id: '/results/$id',
   path: '/results/$id',
@@ -122,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/demo': typeof DemoRoute
   '/faq': typeof FaqRoute
+  '/mobile-analysis': typeof MobileAnalysisRoute
   '/privacy': typeof PrivacyRoute
   '/products': typeof ProductsRoute
   '/professionals': typeof ProfessionalsRoute
@@ -130,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/scan': typeof ScanRoute
   '/terms': typeof TermsRoute
   '/api/analyze': typeof ApiAnalyzeRoute
+  '/api/mobile-config': typeof ApiMobileConfigRoute
   '/results/$id': typeof ResultsIdRoute
 }
 export interface FileRoutesByTo {
@@ -141,6 +155,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/demo': typeof DemoRoute
   '/faq': typeof FaqRoute
+  '/mobile-analysis': typeof MobileAnalysisRoute
   '/privacy': typeof PrivacyRoute
   '/products': typeof ProductsRoute
   '/professionals': typeof ProfessionalsRoute
@@ -149,6 +164,7 @@ export interface FileRoutesByTo {
   '/scan': typeof ScanRoute
   '/terms': typeof TermsRoute
   '/api/analyze': typeof ApiAnalyzeRoute
+  '/api/mobile-config': typeof ApiMobileConfigRoute
   '/results/$id': typeof ResultsIdRoute
 }
 export interface FileRoutesById {
@@ -161,6 +177,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/demo': typeof DemoRoute
   '/faq': typeof FaqRoute
+  '/mobile-analysis': typeof MobileAnalysisRoute
   '/privacy': typeof PrivacyRoute
   '/products': typeof ProductsRoute
   '/professionals': typeof ProfessionalsRoute
@@ -169,6 +186,7 @@ export interface FileRoutesById {
   '/scan': typeof ScanRoute
   '/terms': typeof TermsRoute
   '/api/analyze': typeof ApiAnalyzeRoute
+  '/api/mobile-config': typeof ApiMobileConfigRoute
   '/results/$id': typeof ResultsIdRoute
 }
 export interface FileRouteTypes {
@@ -182,6 +200,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/demo'
     | '/faq'
+    | '/mobile-analysis'
     | '/privacy'
     | '/products'
     | '/professionals'
@@ -190,6 +209,7 @@ export interface FileRouteTypes {
     | '/scan'
     | '/terms'
     | '/api/analyze'
+    | '/api/mobile-config'
     | '/results/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -201,6 +221,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/demo'
     | '/faq'
+    | '/mobile-analysis'
     | '/privacy'
     | '/products'
     | '/professionals'
@@ -209,6 +230,7 @@ export interface FileRouteTypes {
     | '/scan'
     | '/terms'
     | '/api/analyze'
+    | '/api/mobile-config'
     | '/results/$id'
   id:
     | '__root__'
@@ -220,6 +242,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/demo'
     | '/faq'
+    | '/mobile-analysis'
     | '/privacy'
     | '/products'
     | '/professionals'
@@ -228,6 +251,7 @@ export interface FileRouteTypes {
     | '/scan'
     | '/terms'
     | '/api/analyze'
+    | '/api/mobile-config'
     | '/results/$id'
   fileRoutesById: FileRoutesById
 }
@@ -240,6 +264,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   DemoRoute: typeof DemoRoute
   FaqRoute: typeof FaqRoute
+  MobileAnalysisRoute: typeof MobileAnalysisRoute
   PrivacyRoute: typeof PrivacyRoute
   ProductsRoute: typeof ProductsRoute
   ProfessionalsRoute: typeof ProfessionalsRoute
@@ -248,6 +273,7 @@ export interface RootRouteChildren {
   ScanRoute: typeof ScanRoute
   TermsRoute: typeof TermsRoute
   ApiAnalyzeRoute: typeof ApiAnalyzeRoute
+  ApiMobileConfigRoute: typeof ApiMobileConfigRoute
   ResultsIdRoute: typeof ResultsIdRoute
 }
 
@@ -309,6 +335,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mobile-analysis': {
+      id: '/mobile-analysis'
+      path: '/mobile-analysis'
+      fullPath: '/mobile-analysis'
+      preLoaderRoute: typeof MobileAnalysisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/privacy': {
       id: '/privacy'
       path: '/privacy'
@@ -365,6 +398,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAnalyzeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mobile-config': {
+      id: '/api/mobile-config'
+      path: '/api/mobile-config'
+      fullPath: '/api/mobile-config'
+      preLoaderRoute: typeof ApiMobileConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/results/$id': {
       id: '/results/$id'
       path: '/results/$id'
@@ -384,6 +424,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   DemoRoute: DemoRoute,
   FaqRoute: FaqRoute,
+  MobileAnalysisRoute: MobileAnalysisRoute,
   PrivacyRoute: PrivacyRoute,
   ProductsRoute: ProductsRoute,
   ProfessionalsRoute: ProfessionalsRoute,
@@ -392,6 +433,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScanRoute: ScanRoute,
   TermsRoute: TermsRoute,
   ApiAnalyzeRoute: ApiAnalyzeRoute,
+  ApiMobileConfigRoute: ApiMobileConfigRoute,
   ResultsIdRoute: ResultsIdRoute,
 }
 export const routeTree = rootRouteImport
