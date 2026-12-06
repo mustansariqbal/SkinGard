@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisResult } from "./analysis";
-import type { AppearanceEvidence } from "./appearance-evidence";
+import { readAppearanceEvidence, type AppearanceEvidence } from "./appearance-evidence";
 import { combineCaptures } from "./combine-captures";
 
 function capture(skinType: AppearanceEvidence["skinType"], texture = 70): AnalysisResult {
@@ -43,5 +43,20 @@ describe("combineCaptures", () => {
     expect(report.evidence.skinType).toBeNull();
     expect(report.evidence.skinTypeReason).toMatch(/different sheen patterns/);
     expect(() => combineCaptures([oily, oily, oily, oily], oily)).toThrow();
+  });
+
+  it("preserves per-photo evidence when the CRM database omits null estimates", () => {
+    const uncertain = capture(null);
+    const { evidence } = combineCaptures([uncertain, uncertain, uncertain], uncertain);
+
+    const quality = JSON.parse(
+      JSON.stringify({ evidence }, (_key, value) => (value === null ? undefined : value)),
+    );
+
+    expect(readAppearanceEvidence(quality)?.photos).toEqual([
+      { skinType: null, texture: 70, tone: 80 },
+      { skinType: null, texture: 70, tone: 80 },
+      { skinType: null, texture: 70, tone: 80 },
+    ]);
   });
 });

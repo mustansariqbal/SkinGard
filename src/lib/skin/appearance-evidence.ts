@@ -4,7 +4,11 @@ export const facialRegions = ["Forehead", "Left cheek", "Right cheek"] as const;
 const coordinate = z.number().min(0).max(1);
 const photoSkinType = z.enum(["Oily", "Combination"]).nullable();
 const score = z.number().int().min(0).max(100);
-const captureEvidence = z.object({ skinType: photoSkinType, texture: score, tone: score });
+const captureEvidence = z.object({
+  skinType: photoSkinType.default(null),
+  texture: score,
+  tone: score,
+});
 export const appearanceEvidenceSchema = z.object({
   version: z.literal(1),
   captures: z.number().int().min(1).max(3).optional(),
