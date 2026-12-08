@@ -19,6 +19,10 @@ export async function partnerFeed(input: PartnerFeedInput) {
     },
     body: JSON.stringify(input),
   });
-  if (!response.ok) throw new Error("Could not verify the CMS connection.");
+  if (!response.ok) {
+    if (response.status === 401) throw new Error("Sign in to the CMS again.");
+    if (response.status === 403) throw new Error("CMS admin access is required.");
+    throw new Error("Could not verify access to the partner feed.");
+  }
   return status.parse(await response.json());
 }

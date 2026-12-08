@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { requirePartnerAdmin } from "@/lib/partner-feeds/access.server";
+import { partnerAdminStatus } from "@/lib/partner-feeds/access.server";
 import { partnerConnections, syncPartner } from "@/lib/partner-feeds/sync.server";
 
 const input = z.object({ partnerId: z.string().uuid(), sync: z.boolean() });
@@ -14,11 +14,19 @@ export const Route = createFileRoute("/api/partner-feed")({
         const origin = request.headers.get("origin");
         if (origin && origin !== new URL(request.url).origin)
           return reply({ error: "Invalid origin." }, 403);
-        try {
-          await requirePartnerAdmin(request);
-        } catch {
-          return reply({ error: "CMS admin access is required." }, 403);
-        }
+        const access = await partnerAdminStatus(request);
+        if (access !== 200)
+          return reply(
+            {
+              error:
+                access === 503
+                  ? "CMS access verification is unavailable."
+                  : access === 401
+                    ? "Sign in to the CMS again."
+                    : "CMS admin access is required.",
+            },
+            access,
+          );
         const length = Number(request.headers.get("content-length"));
         if (!Number.isFinite(length) || length > 1024)
           return reply({ error: "Invalid request." }, 400);

@@ -118,7 +118,7 @@ export function PartnerFeedPanel({
         Automatic listing and stock sync
       </h2>
       {config.isPending && <p role="status">Checking feed connection…</p>}
-      {config.isError && <p role="alert">Could not check feed connection.</p>}
+      {config.isError && <p role="alert">{config.error.message}</p>}
       {config.data?.connection === "unconfigured" && (
         <p className="text-sm">
           Amazon and Shopify are available. Add the authorised merchant connection to the Worker
