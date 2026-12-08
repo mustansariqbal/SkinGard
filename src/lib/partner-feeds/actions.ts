@@ -1,28 +1,24 @@
-import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { supabase } from "@/integrations/supabase/client";
 
-export const partnerFeed = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ partnerId: z.string().uuid(), sync: z.boolean() }))
-  .handler(async ({ data }) => {
-    const { requirePartnerAdmin } = await import("./access.server");
-    await requirePartnerAdmin();
-    const { partnerConnections, syncPartner } = await import("./sync.server");
-    try {
-      const connections = partnerConnections();
-      const provider = connections[data.partnerId]?.provider ?? null;
-      const connection =
-        provider && process.env["SUPABASE_SERVICE_ROLE_KEY"] && process.env["SUPABASE_URL"]
-          ? ("ready" as const)
-          : provider
-            ? ("database-unconfigured" as const)
-            : ("unconfigured" as const);
-      if (!data.sync || connection !== "ready") return { provider, connection, error: null };
-      return { provider, connection, ...(await syncPartner(data.partnerId, connections)) };
-    } catch (error) {
-      return {
-        provider: null,
-        connection: "error" as const,
-        error: error instanceof Error ? error.message : "Partner sync failed.",
-      };
-    }
+type PartnerFeedInput = { partnerId: string; sync: boolean };
+const status = z.object({
+  provider: z.enum(["amazon", "shopify"]).nullable(),
+  connection: z.enum(["ready", "database-unconfigured", "unconfigured", "error"]),
+  error: z.string().nullable(),
+});
+
+export async function partnerFeed(input: PartnerFeedInput) {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) throw new Error("Sign in to the CMS.");
+  const response = await fetch("/api/partner-feed", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${data.session.access_token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(input),
   });
+  if (!response.ok) throw new Error("Could not verify the CMS connection.");
+  return status.parse(await response.json());
+}

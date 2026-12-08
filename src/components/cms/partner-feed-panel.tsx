@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +30,6 @@ export function PartnerFeedPanel({
   partner: Tables<"partners">;
   operatorId: string;
 }) {
-  const callFeed = useServerFn(partnerFeed);
   const cache = useQueryClient();
   const id = partner.id;
   const key = ["cms", "partner-feed", operatorId, id];
@@ -41,7 +39,7 @@ export function PartnerFeedPanel({
   const [recentlyMapped, setRecentlyMapped] = useState<string[]>([]);
   const config = useQuery({
     queryKey: [...key, "configuration"],
-    queryFn: () => callFeed({ data: { partnerId: id, sync: false } }),
+    queryFn: () => partnerFeed({ partnerId: id, sync: false }),
   });
   const state = useQuery({
     queryKey: [...key, "summary"],
@@ -64,7 +62,7 @@ export function PartnerFeedPanel({
   });
   const sync = useMutation({
     mutationFn: async () => {
-      const result = await callFeed({ data: { partnerId: id, sync: true } });
+      const result = await partnerFeed({ partnerId: id, sync: true });
       if (result.connection !== "ready" || result.error)
         throw new Error(result.error ?? "The feed connection is unavailable.");
     },

@@ -27,6 +27,7 @@ import { Route as ScanRouteImport } from './routes/scan'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ApiAnalyzeRouteImport } from './routes/api/analyze'
 import { Route as ApiMobileConfigRouteImport } from './routes/api/mobile-config'
+import { Route as ApiPartnerFeedRouteImport } from './routes/api/partner-feed'
 import { Route as ResultsIdRouteImport } from './routes/results.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -119,6 +120,11 @@ const ApiMobileConfigRoute = ApiMobileConfigRouteImport.update({
   path: '/api/mobile-config',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPartnerFeedRoute = ApiPartnerFeedRouteImport.update({
+  id: '/api/partner-feed',
+  path: '/api/partner-feed',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResultsIdRoute = ResultsIdRouteImport.update({
   id: '/results/$id',
   path: '/results/$id',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/api/analyze': typeof ApiAnalyzeRoute
   '/api/mobile-config': typeof ApiMobileConfigRoute
+  '/api/partner-feed': typeof ApiPartnerFeedRoute
   '/results/$id': typeof ResultsIdRoute
 }
 export interface FileRoutesByTo {
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/api/analyze': typeof ApiAnalyzeRoute
   '/api/mobile-config': typeof ApiMobileConfigRoute
+  '/api/partner-feed': typeof ApiPartnerFeedRoute
   '/results/$id': typeof ResultsIdRoute
 }
 export interface FileRoutesById {
@@ -187,6 +195,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/api/analyze': typeof ApiAnalyzeRoute
   '/api/mobile-config': typeof ApiMobileConfigRoute
+  '/api/partner-feed': typeof ApiPartnerFeedRoute
   '/results/$id': typeof ResultsIdRoute
 }
 export interface FileRouteTypes {
@@ -210,6 +219,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/analyze'
     | '/api/mobile-config'
+    | '/api/partner-feed'
     | '/results/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -231,6 +241,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/analyze'
     | '/api/mobile-config'
+    | '/api/partner-feed'
     | '/results/$id'
   id:
     | '__root__'
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/api/analyze'
     | '/api/mobile-config'
+    | '/api/partner-feed'
     | '/results/$id'
   fileRoutesById: FileRoutesById
 }
@@ -274,6 +286,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   ApiAnalyzeRoute: typeof ApiAnalyzeRoute
   ApiMobileConfigRoute: typeof ApiMobileConfigRoute
+  ApiPartnerFeedRoute: typeof ApiPartnerFeedRoute
   ResultsIdRoute: typeof ResultsIdRoute
 }
 
@@ -405,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMobileConfigRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/partner-feed': {
+      id: '/api/partner-feed'
+      path: '/api/partner-feed'
+      fullPath: '/api/partner-feed'
+      preLoaderRoute: typeof ApiPartnerFeedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/results/$id': {
       id: '/results/$id'
       path: '/results/$id'
@@ -434,6 +454,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   ApiAnalyzeRoute: ApiAnalyzeRoute,
   ApiMobileConfigRoute: ApiMobileConfigRoute,
+  ApiPartnerFeedRoute: ApiPartnerFeedRoute,
   ResultsIdRoute: ResultsIdRoute,
 }
 export const routeTree = rootRouteImport

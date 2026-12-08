@@ -1,11 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
-import { getRequest } from "@tanstack/react-start/server";
 import type { Database } from "@/integrations/supabase/types";
 
-export async function requirePartnerAdmin() {
-  const token = getRequest()
-    .headers.get("authorization")
-    ?.match(/^Bearer ([\w.-]{1,8192})$/i)?.[1];
+export async function requirePartnerAdmin(request: Request) {
+  const token = request.headers.get("authorization")?.match(/^Bearer ([\w.-]{1,8192})$/i)?.[1];
   if (!token) throw new Error("Sign in to the CMS.");
   const url = process.env["SUPABASE_URL"] || import.meta.env["VITE_SUPABASE_URL"];
   const publicKey =

@@ -21,6 +21,7 @@ function redirectHostedRequest(request: Request): Response | undefined {
     if (
       page !== "/admin" &&
       page !== "/cms-login" &&
+      !(page === "/api/partner-feed" && request.method === "POST") &&
       url.pathname !== "/favicon.ico" &&
       url.pathname !== "/robots.txt" &&
       !url.pathname.startsWith("/assets/")
