@@ -31,3 +31,49 @@ Run `npm test` for unit tests and `npm run build` for the production build.
 - `src/lib/skinVision.ts` computes exposure, sharpness, uneven lighting and glare estimates, then derives visible colour, texture and shine contrast across five facial zones. A verified standard-light face can receive twelve deterministic appearance grades without a model key.
 - The canvas lens views are software simulations from the same RGB photo. Specialised hardware is required for actual UV, Wood's light and polarised captures. These views do not measure pigment depth, moisture, sebum or medical conditions. Demo mode can display simulated views for uploads that do not pass the checks for saved reports.
 - **My scans** allows account holders to delete reports and opt in to contributing future texture and tone scores to grouped research counts. The aggregation table has no user IDs, photos, individual scores or timestamps.
+
+## Automatic partner inventory
+
+Apply `drizzle/migrations/0011_partner_feeds.sql` to the same database serving the live CMS.
+The Cloudflare Worker runs a cron every 15 minutes, rotating among up to four configured partners.
+Store `PARTNER_FEED_CONNECTIONS` as a Worker secret. Keep `SUPABASE_SERVICE_ROLE_KEY` as a
+Worker secret and set `SUPABASE_URL` to the existing database URL. Use the ID shown in
+**CMS → Partners → Integrations** as each JSON key. Never store these values in the repository or
+use a Vite-prefixed name.
+
+Example structure with placeholders:
+
+```json
+{
+  "11111111-1111-4111-8111-111111111111": {
+    "provider": "shopify",
+    "shop": "your-store.myshopify.com",
+    "credential": { "clientId": "APP_CLIENT_ID", "clientSecret": "APP_CLIENT_SECRET" }
+  },
+  "22222222-2222-4222-8222-222222222222": {
+    "provider": "amazon",
+    "marketplace": "UK",
+    "sellerId": "SELLER_ID",
+    "clientId": "LWA_CLIENT_ID",
+    "clientSecret": "LWA_CLIENT_SECRET",
+    "refreshToken": "AUTHORISED_REFRESH_TOKEN",
+    "stockMode": "merchant"
+  }
+}
+```
+
+- Shopify needs an installed read-only app with `read_products` and `read_inventory`. Client
+  credentials work when the app and store belong to the same organisation. Alternatively, supply
+  `"credential": { "accessToken": "OFFLINE_ADMIN_API_TOKEN" }` for an authorised store with a
+  non-expiring token. Shopify stock comes from sellable online inventory for tracked, active variants.
+- Amazon needs a Selling Partner API app authorised by the seller for the selected marketplace.
+  The supported marketplace codes are UK, US, CA, DE, FR, IT, ES, and AU. Use `merchant` for
+  merchant-fulfilled stock, `fba` for fulfilable FBA stock, or `both` for both pools. FBA stock
+  requires access to the FBA Inventory API. Amazon prices are omitted.
+- Activate the partner, select **Sync now**, then link relevant SKUs to the exact published INCI
+  product in Integrations. The next complete sync verifies stock. A product needs an active partner,
+  an enabled listing, a retailer URL, positive verified stock, a published INCI label, and ingredient
+  support for the selected scan to appear as a retailer offer in recommendations.
+- A partial or rejected snapshot leaves the last successful quantities intact. Offers disappear after
+  two hours without a successful refresh. Oversized snapshots fail with an error in the CMS
+  (2,000 Shopify variants or 400 Amazon listings per connection); no partial inventory is applied.

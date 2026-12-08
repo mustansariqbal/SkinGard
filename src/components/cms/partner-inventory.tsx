@@ -27,6 +27,7 @@ import {
 } from "@/lib/skin/inci";
 import { SIGNALS, SIGNAL_MAP, type SignalKey } from "@/lib/skin/signals";
 import { useCustomerAccess } from "./customer-accounts";
+import { PartnerFeedPanel } from "./partner-feed-panel";
 
 type Partner = Tables<"partners">;
 type Listing = Tables<"partner_inventory">;
@@ -113,6 +114,7 @@ export function PartnerInventory({ operatorId }: { operatorId: string }) {
           )}
           {partner && (
             <TabsContent value="integrations" className={cardStyle}>
+              <PartnerFeedPanel partner={partner} operatorId={operatorId} />
               <PartnerImports partner={partner} operatorId={operatorId} />
             </TabsContent>
           )}

@@ -1,0 +1,16 @@
+query SkinGradPartnerVariants($after: String) {
+  shop { currencyCode }
+  productVariants(first: 100, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      id
+      sku
+      displayName
+      price
+      availableForSale
+      sellableOnlineQuantity
+      inventoryItem { tracked }
+      product { status onlineStoreUrl }
+    }
+  }
+}

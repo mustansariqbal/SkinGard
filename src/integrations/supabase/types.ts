@@ -69,6 +69,10 @@ export type Database = {
     Tables: {
       partners: OperationTable<PartnerRow, "name">
       partner_inventory: OperationTable<InventoryRow, "partner_id" | "inci_product_id" | "sku" | "currency">
+      partner_feed_state: OperationTable<{
+        partner_id: string; provider: string; last_attempt_at: string; last_success_at: string | null;
+        last_error: string | null; verified_skus: Json; summary: Json
+      }, "partner_id" | "provider" | "last_attempt_at">
       partner_import_runs: OperationTable<{
         id: string; partner_id: string; kind: string; row_count: number; created_at: string
       }, "partner_id" | "kind" | "row_count">
@@ -421,6 +425,10 @@ export type Database = {
       }
     }
     Functions: {
+      apply_partner_snapshot: {
+        Args: { p_partner: string; p_provider: string; p_started: string; p_rows: Json; p_duplicate_count: number; p_error: string | null };
+        Returns: undefined
+      }
       cms_dashboard_totals: { Args: Record<never, never>; Returns: Json }
       cms_can_read_customers: { Args: Record<never, never>; Returns: boolean }
       cms_list_customers: {
