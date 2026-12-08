@@ -66,6 +66,7 @@ Example structure with placeholders:
   credentials work when the app and store belong to the same organisation. Alternatively, supply
   `"credential": { "accessToken": "OFFLINE_ADMIN_API_TOKEN" }` for an authorised store with a
   non-expiring token. Shopify stock comes from sellable online inventory for tracked, active variants.
+  When a variant has no merchant SKU, SkinGrad uses its Shopify variant ID for the INCI link.
 - Amazon needs a Selling Partner API app authorised by the seller for the selected marketplace.
   The supported marketplace codes are UK, US, CA, DE, FR, IT, ES, and AU. Use `merchant` for
   merchant-fulfilled stock, `fba` for fulfilable FBA stock, or `both` for both pools. FBA stock

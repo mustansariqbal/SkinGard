@@ -61,6 +61,28 @@ describe("partner inventory providers", () => {
     expect(JSON.parse(String(send.mock.calls[1][1]?.body)).variables).toEqual({ after: "page-2" });
   });
 
+  it("uses the Shopify variant ID to link listings without a merchant SKU", async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      shopPage(
+        [
+          { ...sellable, sku: null },
+          {
+            ...sellable,
+            id: "gid://shopify/ProductVariant/234",
+            sku: "",
+            product: { ...sellable.product, status: "UNLISTED" },
+          },
+        ],
+        null,
+      ),
+    );
+    const snapshot = await loadPartnerListings(shopify, send);
+    expect(snapshot.rows.map(({ sku, quantity }) => [sku, quantity])).toEqual([
+      ["shopify-variant:123", 7],
+      ["shopify-variant:234", 0],
+    ]);
+  });
+
   it("excludes duplicate SKUs and rejects partial provider results", async () => {
     const send = vi
       .fn<typeof fetch>()

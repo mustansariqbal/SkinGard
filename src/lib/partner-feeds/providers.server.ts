@@ -183,16 +183,17 @@ async function readShopify(
       throw new Error("Shopify could not provide products and online inventory.");
     const currency = currencies.has(data.shop.currencyCode) ? data.shop.currencyCode : null;
     for (const item of data.productVariants.nodes) {
-      if (!item.sku) continue;
+      const variantId = item.id.slice(item.id.lastIndexOf("/") + 1);
+      const sku = item.sku?.trim() || `shopify-variant:${variantId}`;
       const address = httpsUrl(item.product.onlineStoreUrl);
-      address?.searchParams.set("variant", item.id.slice(item.id.lastIndexOf("/") + 1));
+      address?.searchParams.set("variant", variantId);
       const sellable =
         address &&
         item.product.status === "ACTIVE" &&
         item.availableForSale &&
         item.inventoryItem.tracked;
       results.push({
-        sku: item.sku,
+        sku,
         title: item.displayName,
         quantity: sellable ? Math.max(0, item.sellableOnlineQuantity) : 0,
         retailer_url: address?.href ?? "",
