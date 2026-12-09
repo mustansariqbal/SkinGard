@@ -83,6 +83,56 @@ describe("partner inventory providers", () => {
     ]);
   });
 
+  it("fetches public Shopify listings without a merchant token or invented quantities", async () => {
+    const publicShop = feedConnection.parse({ provider: "shopify", shop: "example.myshopify.com" });
+    const variant = {
+      id: "gid://shopify/ProductVariant/123",
+      sku: "",
+      title: "100 ml",
+      availableForSale: true,
+      currentlyNotInStock: false,
+      price: { amount: "12.50", currencyCode: "GBP" },
+    };
+    const send = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        data: {
+          products: {
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: [
+              {
+                title: "Oil",
+                onlineStoreUrl: "https://example.test/products/oil",
+                variants: {
+                  pageInfo: { hasNextPage: false },
+                  nodes: [
+                    variant,
+                    {
+                      ...variant,
+                      id: "gid://shopify/ProductVariant/456",
+                      currentlyNotInStock: true,
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      }),
+    );
+    const { rows } = await loadPartnerListings(publicShop, send);
+    expect(rows[0]).toMatchObject({
+      sku: "shopify-variant:123",
+      quantity: null,
+      available_for_sale: true,
+      price_minor: 1250,
+    });
+    expect(rows[1]).toMatchObject({ quantity: null, available_for_sale: false });
+    expect(
+      new Headers(send.mock.calls[0][1]?.headers).has("x-shopify-storefront-access-token"),
+    ).toBe(false);
+    expect(new Headers(send.mock.calls[0][1]?.headers).has("x-shopify-access-token")).toBe(false);
+  });
+
   it("excludes duplicate SKUs and rejects partial provider results", async () => {
     const send = vi
       .fn<typeof fetch>()

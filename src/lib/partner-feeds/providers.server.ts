@@ -1,5 +1,6 @@
 import { z } from "zod";
 import query from "./shopify-variants.graphql?raw";
+import storefrontQuery from "./shopify-storefront.graphql?raw";
 
 const markets = {
   UK: { id: "A1F83G8C2ARO7P", region: "eu", domain: "amazon.co.uk" },
@@ -16,10 +17,12 @@ export const feedConnection = z.discriminatedUnion("provider", [
   z.object({
     provider: z.literal("shopify"),
     shop: z.string().regex(/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/),
-    credential: z.union([
-      z.object({ accessToken: credential }),
-      z.object({ clientId: credential, clientSecret: credential }),
-    ]),
+    credential: z
+      .union([
+        z.object({ accessToken: credential }),
+        z.object({ clientId: credential, clientSecret: credential }),
+      ])
+      .optional(),
   }),
   z.object({
     provider: z.literal("amazon"),
@@ -36,7 +39,8 @@ export type FeedConnection = z.infer<typeof feedConnection>;
 export type FeedListing = {
   sku: string;
   title: string;
-  quantity: number;
+  quantity: number | null;
+  available_for_sale?: boolean;
   retailer_url: string;
   price_minor: number | null;
   currency: string | null;
@@ -63,6 +67,35 @@ const shopPage = z.object({
             sellableOnlineQuantity: quantity,
             inventoryItem: z.object({ tracked: z.boolean() }),
             product: z.object({ status: z.string(), onlineStoreUrl: z.string().nullable() }),
+          }),
+        ),
+      }),
+    })
+    .optional(),
+});
+const storefrontPage = z.object({
+  errors: z.array(z.unknown()).optional(),
+  data: z
+    .object({
+      products: z.object({
+        pageInfo,
+        nodes: z.array(
+          z.object({
+            title: z.string(),
+            onlineStoreUrl: z.string().nullable(),
+            variants: z.object({
+              pageInfo: z.object({ hasNextPage: z.boolean() }),
+              nodes: z.array(
+                z.object({
+                  id: z.string().regex(/^gid:\/\/shopify\/ProductVariant\/\d+$/),
+                  title: z.string(),
+                  sku: z.string().nullable(),
+                  availableForSale: z.boolean(),
+                  currentlyNotInStock: z.boolean(),
+                  price: z.object({ amount: z.string(), currencyCode: z.string() }),
+                }),
+              ),
+            }),
           }),
         ),
       }),
@@ -139,12 +172,67 @@ function priceMinor(value: string) {
   return minor <= 2147483647 ? minor : null;
 }
 
+async function readPublicShopify(shop: string, send: typeof fetch) {
+  const results: FeedListing[] = [];
+  const seen = new Set<string>();
+  let after: string | null = null;
+  for (let page = 0; page < 20; page++) {
+    const { data, errors } = storefrontPage.parse(
+      await request(
+        `https://${shop}/api/2026-10/graphql.json`,
+        "Shopify storefront sync",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: storefrontQuery, variables: { after } }),
+        },
+        send,
+      ),
+    );
+    if (!data || errors?.length) throw new Error("Shopify could not provide the public catalogue.");
+    for (const product of data.products.nodes) {
+      if (product.variants.pageInfo.hasNextPage) {
+        throw new Error(
+          "Shopify returned more than 30 variants for a product. No partial snapshot was saved.",
+        );
+      }
+      if (!product.onlineStoreUrl) continue;
+      for (const variant of product.variants.nodes) {
+        const id = variant.id.slice(variant.id.lastIndexOf("/") + 1);
+        const url = httpsUrl(product.onlineStoreUrl);
+        if (!url) continue;
+        url.searchParams.set("variant", id);
+        const currency = currencies.has(variant.price.currencyCode)
+          ? variant.price.currencyCode
+          : null;
+        results.push({
+          sku: variant.sku?.trim() || `shopify-variant:${id}`,
+          title:
+            variant.title === "Default Title"
+              ? product.title
+              : `${product.title} — ${variant.title}`,
+          quantity: null,
+          available_for_sale: variant.availableForSale && !variant.currentlyNotInStock,
+          retailer_url: url.href,
+          currency,
+          price_minor: currency ? priceMinor(variant.price.amount) : null,
+        });
+      }
+    }
+    if (results.length > 2000) throw new Error("Shopify returned more than 2,000 variants.");
+    if (!data.products.pageInfo.hasNextPage) return results;
+    after = nextCursor(data.products.pageInfo.endCursor, seen);
+  }
+  throw new Error("Shopify returned more than 320 public products.");
+}
+
 async function readShopify(
   connection: Extract<FeedConnection, { provider: "shopify" }>,
   send: typeof fetch,
 ) {
   const origin = `https://${connection.shop}`;
   const auth = connection.credential;
+  if (!auth) return readPublicShopify(connection.shop, send);
   const token =
     "accessToken" in auth
       ? auth.accessToken

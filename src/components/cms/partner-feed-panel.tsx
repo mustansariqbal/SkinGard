@@ -16,7 +16,8 @@ const summarySchema = z.object({
     z.object({
       sku: z.string(),
       title: z.string(),
-      quantity: z.number().int(),
+      quantity: z.number().int().nullable(),
+      available_for_sale: z.boolean().nullish(),
       retailer_url: z.string(),
     }),
   ),
@@ -121,8 +122,8 @@ export function PartnerFeedPanel({
       {config.isError && <p role="alert">{config.error.message}</p>}
       {config.data?.connection === "unconfigured" && (
         <p className="text-sm">
-          Amazon and Shopify are available. Add the authorised merchant connection to the Worker
-          using this partner ID <code className="break-all">{id}</code>.
+          Configure a public Shopify storefront or an authorised merchant feed on the Worker using
+          this partner ID <code className="break-all">{id}</code>.
         </p>
       )}
       {config.data?.connection === "database-unconfigured" && (
@@ -134,7 +135,7 @@ export function PartnerFeedPanel({
       {config.data?.connection === "error" && <p role="alert">{config.data.error}</p>}
       {config.data?.connection === "ready" && (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm">{provider && providerNames[provider]} credentials configured</p>
+          <p className="text-sm">{provider && providerNames[provider]} feed configured</p>
           <Button
             type="button"
             variant="outline"
@@ -197,11 +198,18 @@ export function PartnerFeedPanel({
                   }}
                 >
                   <option value="">Select a listing</option>
-                  {shownListings.slice(0, 30).map(({ sku, title, quantity }) => (
-                    <option key={sku} value={sku}>
-                      {title} · {sku} · {quantity} available
-                    </option>
-                  ))}
+                  {shownListings
+                    .slice(0, 30)
+                    .map(({ sku, title, quantity, available_for_sale }) => (
+                      <option key={sku} value={sku}>
+                        {title} · {sku} ·{" "}
+                        {quantity === null
+                          ? available_for_sale
+                            ? "Available to order"
+                            : "Unavailable"
+                          : `${quantity} in stock`}
+                      </option>
+                    ))}
                   {item && !shownListings.slice(0, 30).includes(item) && (
                     <option value={item.sku}>
                       {item.title} · {item.sku}

@@ -67,7 +67,11 @@ Example structure with placeholders:
 }
 ```
 
-- Shopify needs an installed read-only app with `read_products` and `read_inventory`. Client
+- For public Shopify shops, supply only `"provider": "shopify"` and the store's `shop` domain.
+  This uses tokenless Storefront API access in the UK and stores orderability separately from a
+  physical quantity. Backordered variants are excluded. The public storefront migration is required
+  for these offers. A listing needs a verified INCI match just like an authenticated feed.
+- Shopify stock counts need an installed read-only app with `read_products` and `read_inventory`. Client
   credentials work when the app and store belong to the same organisation. Alternatively, supply
   `"credential": { "accessToken": "OFFLINE_ADMIN_API_TOKEN" }` for an authorised store with a
   non-expiring token. Shopify stock comes from sellable online inventory for tracked, active variants.

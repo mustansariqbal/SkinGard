@@ -1,0 +1,20 @@
+query SkinGradPublicProducts($after: String) @inContext(country: GB) {
+  products(first: 16, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      title
+      onlineStoreUrl
+      variants(first: 30) {
+        pageInfo { hasNextPage }
+        nodes {
+          id
+          title
+          sku
+          availableForSale
+          currentlyNotInStock
+          price { amount currencyCode }
+        }
+      }
+    }
+  }
+}
