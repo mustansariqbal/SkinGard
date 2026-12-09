@@ -1,7 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { partnerAdminStatus } from "@/lib/partner-feeds/access.server";
-import { partnerConnections, syncPartner } from "@/lib/partner-feeds/sync.server";
+import {
+  partnerConnections,
+  partnerWriterConfigured,
+  syncPartner,
+} from "@/lib/partner-feeds/sync.server";
 
 const input = z.object({ partnerId: z.string().uuid(), sync: z.boolean() });
 const reply = (data: unknown, status = 200) =>
@@ -46,7 +50,7 @@ export const Route = createFileRoute("/api/partner-feed")({
           const provider = connections[partnerId]?.provider ?? null;
           const connection = !provider
             ? "unconfigured"
-            : process.env["SUPABASE_SERVICE_ROLE_KEY"] && process.env["SUPABASE_URL"]
+            : partnerWriterConfigured()
               ? "ready"
               : "database-unconfigured";
           if (!sync || connection !== "ready") return reply({ provider, connection, error: null });

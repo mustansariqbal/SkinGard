@@ -1,5 +1,4 @@
 import { z, ZodError } from "zod";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { feedConnection, loadPartnerListings } from "./providers.server";
 
 const connectionsSchema = z
@@ -22,31 +21,50 @@ function errorSummary(error: unknown) {
   return "The provider did not complete the sync.";
 }
 
+function writerSettings() {
+  const base = process.env["SUPABASE_URL"] || import.meta.env["VITE_SUPABASE_URL"];
+  const secret = process.env["PARTNER_STOCK_WRITER_TOKEN"];
+  if (!base || !secret || !/^[a-f0-9]{64}$/.test(secret)) return null;
+  return { endpoint: new URL("/functions/v1/partner-stock-writer", base), secret };
+}
+
+export function partnerWriterConfigured() {
+  return Boolean(writerSettings());
+}
+
 export async function syncPartner(partnerId: string, connections = partnerConnections()) {
   const connection = connections[partnerId];
   if (!connection) throw new Error("No server connection is configured for this partner.");
+  const writer = writerSettings();
+  if (!writer) throw new Error("Configure the inventory writer before syncing.");
   const started = new Date().toISOString();
-  const { data: partner, error: partnerError } = await supabaseAdmin
-    .from("partners")
-    .select("active")
-    .eq("id", partnerId)
-    .maybeSingle();
-  if (partnerError) throw new Error("Could not check the partner record.");
-  if (!partner?.active) throw new Error("Activate the partner before syncing.");
 
   const snapshot = await loadPartnerListings(connection).then(
     (data) => ({ data, error: null }),
     (error: unknown) => ({ data: null, error: errorSummary(error) }),
   );
-  const { error } = await supabaseAdmin.rpc("apply_partner_snapshot", {
-    p_partner: partnerId,
-    p_provider: connection.provider,
-    p_started: started,
-    p_rows: snapshot.data?.rows ?? null,
-    p_duplicate_count: snapshot.data?.duplicates ?? 0,
-    p_error: snapshot.error,
-  });
-  if (error) throw new Error("Could not save the partner inventory snapshot.");
+  const response = await fetch(writer.endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-partner-writer-token": writer.secret },
+    body: JSON.stringify({
+      p_partner: partnerId,
+      p_provider: connection.provider,
+      p_started: started,
+      p_rows: snapshot.data?.rows ?? null,
+      p_duplicate_count: snapshot.data?.duplicates ?? 0,
+      p_error: snapshot.error,
+    }),
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => null);
+  if (response?.status !== 204) {
+    if (response?.status === 401 || response?.status === 403) {
+      throw new Error(
+        "The inventory writer did not authorise this partner. Check the token and allowlist.",
+      );
+    }
+    throw new Error("Could not save the partner inventory snapshot.");
+  }
   return { error: snapshot.error };
 }
 

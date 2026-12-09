@@ -1,1 +1,5 @@
 project_id = "nmxmlgjcdkzvxtsrjeqp"
+
+[functions.partner-stock-writer]
+# This function checks its own inventory-only server credential and partner allowlist.
+verify_jwt = false
