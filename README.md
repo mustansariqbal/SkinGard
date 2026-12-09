@@ -36,14 +36,13 @@ Run `npm test` for unit tests and `npm run build` for the production build.
 
 Apply `drizzle/migrations/0011_partner_feeds.sql` to the same database serving the live CMS.
 The Cloudflare Worker runs a cron every 15 minutes, rotating among up to four configured partners.
-Deploy the `partner-stock-writer` Edge Function to that same backend. The function uses the
-database credentials supplied by its own runtime and only calls the inventory snapshot procedure.
-Generate a 32-byte random token as lowercase hex (`openssl rand -hex 32`). Add it as an encrypted
-`PARTNER_STOCK_WRITER_TOKEN` secret in both Cloudflare and the managed backend. In the managed
-backend, set `PARTNER_STOCK_WRITER_ALLOWLIST` to comma-separated entries in the form
-`shopify:PARTNER_ID,amazon:PARTNER_ID`. Use the exact IDs shown in the Partners module. Set the
-Worker's `SUPABASE_URL` to the existing database URL and store `PARTNER_FEED_CONNECTIONS` as a
-Worker secret. Use the ID shown in
+Apply `drizzle/migrations/0012_partner_stock_writer.sql` to the same database. Generate a 32-byte
+random token as lowercase hex (`openssl rand -hex 32`) and store it as the encrypted Cloudflare
+secret `PARTNER_STOCK_WRITER_TOKEN`. Put only its SHA-256 digest in the private
+`partner_stock_internal.allowed_writers` table, with a separate row for each approved partner ID
+and provider. The database function checks this credential and writes only to the existing stock
+snapshot procedure. Use the existing publishable database key and URL on the Worker, and store
+`PARTNER_FEED_CONNECTIONS` as a Worker secret. Use the ID shown in
 **CMS → Partners → Integrations** as each JSON key. Never store these values in the repository or
 use a Vite-prefixed name.
 

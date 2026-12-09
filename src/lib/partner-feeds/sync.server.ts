@@ -23,9 +23,17 @@ function errorSummary(error: unknown) {
 
 function writerSettings() {
   const base = process.env["SUPABASE_URL"] || import.meta.env["VITE_SUPABASE_URL"];
+  const apiKey =
+    process.env["SUPABASE_PUBLISHABLE_KEY"] || import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
   const secret = process.env["PARTNER_STOCK_WRITER_TOKEN"];
-  if (!base || !secret || !/^[a-f0-9]{64}$/.test(secret)) return null;
-  return { endpoint: new URL("/functions/v1/partner-stock-writer", base), secret };
+  if (!base || !apiKey || !secret || !/^[a-f0-9]{64}$/.test(secret)) return null;
+  const headers = new Headers({
+    "Content-Type": "application/json",
+    apikey: apiKey,
+    "x-partner-writer-token": secret,
+  });
+  if (!apiKey.startsWith("sb_publishable_")) headers.set("Authorization", `Bearer ${apiKey}`);
+  return { endpoint: new URL("/rest/v1/rpc/submit_partner_stock_snapshot", base), secret, headers };
 }
 
 export function partnerWriterConfigured() {
@@ -45,7 +53,7 @@ export async function syncPartner(partnerId: string, connections = partnerConnec
   );
   const response = await fetch(writer.endpoint, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-partner-writer-token": writer.secret },
+    headers: writer.headers,
     body: JSON.stringify({
       p_partner: partnerId,
       p_provider: connection.provider,
